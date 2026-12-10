@@ -40,6 +40,7 @@ Registro · Errores · Concurrencia · Límites.
 | --- | --- | --- |
 | `GET` | `/` | Panel de escritorio |
 | `GET` | `/m` | Página móvil de descargas |
+| `GET` | `/api/config` | Configuración pública (sin token) |
 | `GET` | `/api/builds` | Listado filtrable |
 | `POST` | `/api/builds` | Registrar build (token) |
 | `GET` | `/api/builds/:id` | Detalle |

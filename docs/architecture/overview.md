@@ -56,25 +56,29 @@ dispositivo correcto sin depender de WhatsApp, memorias USB ni un emulador.
 5. **Frente QR:** el teléfono personal escanea el QR, descarga el APK por Wi-Fi
    y confirma la instalación con un toque.
 
-## Estructura prevista
+## Estructura actual
 
 ```
 pocketdeploy/
 ├─ bin/pocketdeploy.js
 ├─ src/
+│  ├─ cli.js
 │  ├─ server.js
 │  ├─ registry.js
 │  ├─ apk.js
-│  ├─ adb.js
-│  ├─ miui.js
-│  └─ net.js
+│  ├─ adb.js          # incluye doctor y auto-aceptado de MIUI
+│  ├─ install.js
+│  ├─ auth.js
+│  ├─ config.js
+│  ├─ net.js
+│  └─ util.js
 ├─ web/
-├─ data/            # gitignored
-└─ test/
+├─ test/
+└─ data/              # gitignored
 ```
 
-La estructura es una previsión; la fase 1 puede ajustarla si el código demuestra
-que otra división es más simple. Los cambios estructurales se reflejan aquí.
+La estructura ya está implementada para la Fase 1. Los cambios estructurales se
+reflejan aquí.
 
 ## Decisiones
 

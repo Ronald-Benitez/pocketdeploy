@@ -4,13 +4,13 @@
 **Resumen:** construir el primer PocketDeploy usable: registrar APK, servirlos
 por LAN con QR, instalar en el teléfono USB por ADB y diagnosticar MIUI. Sin
 Docker, sin app Android y sin nube.
-**Estado:** ⏳ Planificada · **Fecha:** 2026-12-09
+**Estado:** 🟡 En curso · **Fecha:** 2026-12-09
 **Leer solo si:** vas a implementar o revisar el MVP.
 **Relacionado:** [`../phases.md`](../phases.md) · [`../README.md`](../README.md) ·
 [`../architecture/overview.md`](../architecture/overview.md).
-**Secciones:** Decisión · Alcance · Entregables · Modelo de datos · CLI · API ·
-Web · ADB y MIUI · Integración · Pruebas · Criterios de aceptación · Riesgos ·
-Fuera de alcance.
+**Secciones:** Decisión · Alcance · Entregables · Implementación · Modelo de
+datos · CLI · API · Web · ADB y MIUI · Integración · Pruebas · Criterios de
+aceptación · Riesgos · Fuera de alcance.
 
 ## Secciones
 
@@ -55,6 +55,22 @@ opcional.
 5. Pruebas unitarias y un `adb` simulado.
 6. README actualizado con el flujo real.
 7. Smoke test documentado con el POCO y un teléfono por QR.
+
+## Implementación
+
+Estado al 2026-12-09:
+
+- [x] `bin/pocketdeploy.js` y `src/cli.js` con todos los comandos del MVP.
+- [x] Registro atómico con deduplicación por SHA-256, filtros y `prune`.
+- [x] Metadatos con `aapt`/`apksigner`, fallback al nombre y avisos.
+- [x] Servidor HTTP con token, cookies, API, estáticos, QR y descarga.
+- [x] Web de escritorio y página móvil en HTML/CSS/JS puro.
+- [x] ADB: dispositivos, doctor, instalación, lanzamiento, captura y logs.
+- [x] `install --dry-run` con comprobación de paquete, versión y ABI.
+- [x] 28 pruebas unitarias y de integración.
+- [ ] Instalación real en el POCO con la pantalla desbloqueada.
+- [ ] Descarga por QR desde el teléfono personal.
+- [ ] Cierre de la fase y archivado del plan.
 
 ## Modelo de datos
 

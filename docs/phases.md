@@ -14,15 +14,31 @@ Decisiones.
 | Fase | Estado | Fecha |
 | --- | --- | --- |
 | Fase 0 — Base documental y contrato | ✅ Finalizada | 2026-12-09 |
-| Fase 1 — MVP de distribución | ⏳ Planificada | — |
+| Fase 1 — MVP de distribución | 🟡 En curso | — |
 | Fase 2 — MIUI y operación robusta | ⏳ Planificada | — |
 | Fase 3 — Integración con PocketTool y agentes | ⏳ Planificada | — |
 | Fase 4 — PWA, companion y OTA opcional | ⏳ Planificada | — |
 
 ## Fase activa
 
-No hay fase activa. La siguiente es la Fase 1 — MVP de distribución; su plan
-vive en [`plans/fase-01-mvp-distribucion.md`](plans/fase-01-mvp-distribucion.md).
+**Fase 1 — MVP de distribución.** Plan en
+[`plans/fase-01-mvp-distribucion.md`](plans/fase-01-mvp-distribucion.md).
+
+Implementado:
+
+- CLI completa del MVP: registro, lista, servidor, watcher, dispositivos,
+  instalación, lanzamiento, captura, logs, doctor, QR, prune y token.
+- Metadatos desde `aapt`/`apksigner`, SHA-256 y fallback al nombre.
+- Servidor con token, panel de escritorio, página móvil y QR por build.
+- ADB: doctor de MIUI, `install --dry-run`, instalación, lanzamiento, captura y
+  `logcat`.
+- 28 pruebas unitarias y de integración en verde.
+
+Pendiente:
+
+- Smoke test de instalación real en el POCO con la pantalla desbloqueada.
+- Descarga desde el teléfono personal escaneando el QR.
+- Cerrar la fase y archivar el plan cuando el smoke test pase.
 
 ## Resultado Fase 0
 

@@ -14,8 +14,9 @@ Nació para resolver dos fricciones concretas del desarrollo de PocketTool:
 ## Estado
 
 **Fase 0 — Base documental:** finalizada el 2026-12-09.
-**Fase 1 — MVP de distribución:** planificada.
-**Fase activa:** no hay.
+**Fase 1 — MVP de distribución:** implementada; pendiente el smoke test real en
+un teléfono desbloqueado y la descarga por QR en el teléfono personal.
+**Fase activa:** Fase 1 — MVP de distribución.
 
 El estado, la fase activa y el histórico viven en
 [`docs/phases.md`](docs/phases.md).
@@ -34,6 +35,21 @@ El estado, la fase activa y el histórico viven en
   limpiar la lista de instalaciones rechazadas y activar la depuración segura.
 - **Interfaz para agentes:** CLI primero; API HTTP y, más adelante, un servidor
   MCP como envoltorio de los mismos comandos.
+
+## Qué funciona hoy
+
+- Registro de APK con metadatos de `aapt`, firma de `apksigner`, SHA-256 y
+  fallback al nombre del archivo.
+- CLI: `add`, `list`, `serve`, `watch`, `devices`, `install`, `launch`, `shot`,
+  `logs`, `doctor`, `qr`, `prune` y `token`.
+- Servidor con token, panel de escritorio, página móvil y QR por build.
+- ADB: detección de dispositivos, doctor de MIUI, instalación, lanzamiento,
+  captura y `logcat`.
+- `install --dry-run` para comprobar paquete, versión y ABI antes de tocar el
+  teléfono.
+- 28 pruebas unitarias y de integración con `npm test`.
+- Pendiente de smoke test real: instalación en el POCO con la pantalla
+  desbloqueada y descarga desde el teléfono personal escaneando el QR.
 
 ## Dos frentes
 
@@ -76,21 +92,35 @@ PocketTool/dist/apk-local/*.apk
 
 ## Ejecutar
 
-Todavía no hay código de producto. Cuando exista el MVP:
-
 ```bash
-npm link                    # deja `pocketdeploy` en PATH
-pocketdeploy add dist/apk-local/PocketTool-4.1.0-vc84-arm64-v8a.apk
+npm install
+npm link                    # deja `pocketdeploy` en PATH (opcional)
+
+pocketdeploy add /ruta/a/PocketTool-4.1.0-vc84-arm64-v8a.apk --notes "Prueba"
 pocketdeploy serve          # http://<ip-lan>:8787
 pocketdeploy devices
-pocketdeploy install --serial <serial> --latest
+pocketdeploy install --latest --serial <serial>
+```
+
+`serve` imprime la URL del panel, la página móvil y el token. `data/` guarda la
+configuración y el registro, y no se versiona. Sin `npm link`, usa
+`node bin/pocketdeploy.js <comando>`.
+
+Comandos útiles:
+
+```bash
+pocketdeploy doctor --serial <serial> --build <id>
+pocketdeploy install <id> --serial <serial> --dry-run
+pocketdeploy shot --serial <serial>
+pocketdeploy logs --serial <serial> --lines 200
+pocketdeploy qr <id> --out qr.svg
 ```
 
 ## Verificación
 
 ```bash
 npm run docs:audit
-node --test
+npm test
 ```
 
 El smoke test real se define en la

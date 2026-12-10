@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PocketDeploy</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>PocketDeploy</h1>
+      <p id="server-url">Cargando…</p>
+    </div>
+    <div class="topbar-actions">
+      <button id="refresh" class="button secondary" type="button">Actualizar</button>
+      <a class="button ghost" href="/m" target="_blank" rel="noreferrer">Vista móvil</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Builds</h2>
+        <span id="builds-count" class="muted"></span>
+      </div>
+      <div id="builds" class="builds">
+        <p class="empty">Cargando builds…</p>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-head">
+        <h2>Dispositivos</h2>
+        <span id="devices-count" class="muted"></span>
+      </div>
+      <div id="devices" class="devices">
+        <p class="empty">Cargando dispositivos…</p>
+      </div>
+      <p class="hint">El dispositivo seleccionado recibe las instalaciones y capturas.</p>
+    </aside>
+  </main>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title">Detalle</h2>
+        <button id="modal-close" class="icon-button" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

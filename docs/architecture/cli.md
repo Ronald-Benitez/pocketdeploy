@@ -33,6 +33,7 @@ servidor, salvo `serve`; `--json` produce salida estable para agentes.
 | `doctor` | Diagnosticar MIUI/ADB | Comprobaciones y pasos accionables |
 | `qr <id>` | Mostrar URL/QR | URL de descarga y QR en terminal o archivo |
 | `prune` | Limpiar entradas | Elimina referencias a APK inexistentes |
+| `token` | Mostrar/rotar token | Acceso al panel y a las descargas |
 
 ## Opciones
 
@@ -43,6 +44,10 @@ servidor, salvo `serve`; `--json` produce salida estable para agentes.
 | `--abi <abi>` | `add`, `install` | Filtra o fuerza ABI |
 | `--notes <texto>` | `add` | Notas del build |
 | `--channel <nombre>` | `add`, `list` | Canal lógico (`dev`, `preview`) |
+| `--package <paquete>` | `add`, `install` | Fuerza o filtra el paquete |
+| `--copy` | `add` | Copia el APK a `data/apks/` |
+| `--auto-accept` | `install` | Pulsa el diálogo visible de MIUI |
+| `--dry-run` | `install` | Comprueba sin instalar |
 | `--port <n>` | `serve` | Puerto, por defecto 8787 |
 | `--host <ip>` | `serve` | Interfaz, por defecto LAN |
 | `--json` | Todos | Salida JSON estable |

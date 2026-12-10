@@ -61,11 +61,11 @@ Antes de cerrar o entregar:
 
 ```bash
 npm run docs:audit
-node --test          # cuando exista código
+npm test
 ```
 
-Cuando exista el MVP, añade el smoke test: `add`, `serve`, abrir la web, escanear
-el QR y `install` en un dispositivo de prueba. No cierres una fase con la
-auditoría, las pruebas o el smoke test en rojo.
+El smoke test del MVP es: `add`, `serve`, abrir la web, escanear el QR y
+`install` en un dispositivo desbloqueado. No cierres una fase con la auditoría,
+las pruebas o el smoke test en rojo.
 
 El índice completo vive en [`docs/README.md`](docs/README.md).
