@@ -47,8 +47,6 @@ duplicar reglas ni crear archivos gigantes.
   PocketTool, `apk-local`, watcher y comando `/publicar-apk`.
 - [`design/overview.md`](design/overview.md): contrato visual de la web de
   escritorio y la página móvil; reglas en [`design/AGENTS.md`](design/AGENTS.md).
-- [`plans/fase-01-mvp-distribucion.md`](plans/fase-01-mvp-distribucion.md):
-  plan de la Fase 1.
 - [`legacy/README.md`](legacy/README.md): índice del archivo histórico; reglas
   en [`legacy/AGENTS.md`](legacy/AGENTS.md).
 

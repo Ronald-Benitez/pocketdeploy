@@ -20,7 +20,7 @@ por parte.
 
 | Fase | Documento | Contenido |
 | --- | --- | --- |
-| — | — | Todavía no hay planes archivados. |
+| 1 | [`fase-01-mvp-distribucion.md`](fase-01-mvp-distribucion.md) | MVP: CLI, registro, servidor, QR, ADB, pruebas y smoke test. |
 
 Los planes activos viven en [`../plans/`](../plans/). Este directorio solo
 contiene fases cerradas.

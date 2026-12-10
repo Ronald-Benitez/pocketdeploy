@@ -14,9 +14,8 @@ Nació para resolver dos fricciones concretas del desarrollo de PocketTool:
 ## Estado
 
 **Fase 0 — Base documental:** finalizada el 2026-12-09.
-**Fase 1 — MVP de distribución:** implementada; pendiente el smoke test real en
-un teléfono desbloqueado y la descarga por QR en el teléfono personal.
-**Fase activa:** Fase 1 — MVP de distribución.
+**Fase 1 — MVP de distribución:** finalizada el 2026-12-09.
+**Fase activa:** no hay; siguiente: Fase 2 — MIUI y operación robusta.
 
 El estado, la fase activa y el histórico viven en
 [`docs/phases.md`](docs/phases.md).
@@ -48,8 +47,10 @@ El estado, la fase activa y el histórico viven en
 - `install --dry-run` para comprobar paquete, versión y ABI antes de tocar el
   teléfono.
 - 28 pruebas unitarias y de integración con `npm test`.
-- Pendiente de smoke test real: instalación en el POCO con la pantalla
-  desbloqueada y descarga desde el teléfono personal escaneando el QR.
+- Smoke test completado: `vc84` instalado y lanzado por USB en el POCO, y
+  descarga por QR confirmada en el teléfono personal.
+- Hallazgo ajeno al gestor: PocketTool `vc84` abre con pantalla blanca. Los logs
+  no muestran excepción fatal; es un defecto de la app, no de PocketDeploy.
 
 ## Dos frentes
 

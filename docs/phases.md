@@ -14,31 +14,28 @@ Decisiones.
 | Fase | Estado | Fecha |
 | --- | --- | --- |
 | Fase 0 — Base documental y contrato | ✅ Finalizada | 2026-12-09 |
-| Fase 1 — MVP de distribución | 🟡 En curso | — |
+| Fase 1 — MVP de distribución | ✅ Finalizada | 2026-12-09 |
 | Fase 2 — MIUI y operación robusta | ⏳ Planificada | — |
 | Fase 3 — Integración con PocketTool y agentes | ⏳ Planificada | — |
 | Fase 4 — PWA, companion y OTA opcional | ⏳ Planificada | — |
 
 ## Fase activa
 
-**Fase 1 — MVP de distribución.** Plan en
-[`plans/fase-01-mvp-distribucion.md`](plans/fase-01-mvp-distribucion.md).
+No hay fase activa. La siguiente es la Fase 2 — MIUI y operación robusta.
+El detalle de la Fase 1 vive en
+[`legacy/fase-01-mvp-distribucion.md`](legacy/fase-01-mvp-distribucion.md).
 
-Implementado:
+## Resultado Fase 1
 
 - CLI completa del MVP: registro, lista, servidor, watcher, dispositivos,
   instalación, lanzamiento, captura, logs, doctor, QR, prune y token.
 - Metadatos desde `aapt`/`apksigner`, SHA-256 y fallback al nombre.
 - Servidor con token, panel de escritorio, página móvil y QR por build.
-- ADB: doctor de MIUI, `install --dry-run`, instalación, lanzamiento, captura y
-  `logcat`.
-- 28 pruebas unitarias y de integración en verde.
-
-Pendiente:
-
-- Smoke test de instalación real en el POCO con la pantalla desbloqueada.
-- Descarga desde el teléfono personal escaneando el QR.
-- Cerrar la fase y archivar el plan cuando el smoke test pase.
+- Smoke test: `vc84` instalado y lanzado en el POCO por USB; descarga por QR
+  confirmada en el teléfono personal.
+- 28 pruebas en verde y auditoría documental en verde.
+- Hallazgo ajeno: PocketTool `vc84` abre con pantalla blanca; los logs no
+  muestran excepción fatal. Es un defecto de la app, no del gestor.
 
 ## Resultado Fase 0
 
@@ -61,5 +58,5 @@ problema de diseño y lo resuelve con un servidor local, ADB y QR.
 
 - Arquitectura y límites: [`architecture/overview.md`](architecture/overview.md).
 - Contrato de la web: [`design/overview.md`](design/overview.md).
-- Plan de la siguiente fase: [`plans/fase-01-mvp-distribucion.md`](plans/fase-01-mvp-distribucion.md).
+- Detalle de la Fase 1: [`legacy/fase-01-mvp-distribucion.md`](legacy/fase-01-mvp-distribucion.md).
 - Reglas globales: [`../AGENTS.md`](../AGENTS.md).

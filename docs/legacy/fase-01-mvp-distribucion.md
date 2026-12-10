@@ -4,19 +4,21 @@
 **Resumen:** construir el primer PocketDeploy usable: registrar APK, servirlos
 por LAN con QR, instalar en el teléfono USB por ADB y diagnosticar MIUI. Sin
 Docker, sin app Android y sin nube.
-**Estado:** 🟡 En curso · **Fecha:** 2026-12-09
-**Leer solo si:** vas a implementar o revisar el MVP.
-**Relacionado:** [`../phases.md`](../phases.md) · [`../README.md`](../README.md) ·
+**Estado:** ✅ Finalizada · **Fecha:** 2026-12-09
+**Leer solo si:** necesitas el detalle del MVP de distribución.
+**Relacionado:** [`../phases.md`](../phases.md) · [`README.md`](README.md) ·
 [`../architecture/overview.md`](../architecture/overview.md).
-**Secciones:** Decisión · Alcance · Entregables · Implementación · Modelo de
-datos · CLI · API · Web · ADB y MIUI · Integración · Pruebas · Criterios de
-aceptación · Riesgos · Fuera de alcance.
+**Secciones:** Decisión · Alcance · Entregables · Implementación · Resultado ·
+Modelo de datos · CLI · API · Web · ADB y MIUI · Integración · Pruebas ·
+Criterios de aceptación · Riesgos · Fuera de alcance.
 
 ## Secciones
 
 - Decisión.
 - Alcance.
 - Entregables.
+- Implementación.
+- Resultado.
 - Modelo de datos.
 - CLI.
 - API.
@@ -68,9 +70,21 @@ Estado al 2026-12-09:
 - [x] ADB: dispositivos, doctor, instalación, lanzamiento, captura y logs.
 - [x] `install --dry-run` con comprobación de paquete, versión y ABI.
 - [x] 28 pruebas unitarias y de integración.
-- [ ] Instalación real en el POCO con la pantalla desbloqueada.
-- [ ] Descarga por QR desde el teléfono personal.
-- [ ] Cierre de la fase y archivado del plan.
+- [x] Instalación real en el POCO con la pantalla desbloqueada.
+- [x] Descarga por QR desde el teléfono personal.
+- [x] Cierre de la fase y archivado del plan.
+
+## Resultado
+
+- `vc84` instalado por USB en el POCO (`e6194ac1`), lanzado y capturado con
+  `shot`; `logcat` accesible con `logs`.
+- Descarga e instalación por QR confirmada por el usuario en el teléfono
+  personal.
+- `doctor`, `--dry-run`, servidor con token, panel y página móvil verificados.
+- Hallazgo ajeno al gestor: PocketTool `vc84` abre con pantalla blanca. Los logs
+  muestran `ReactNativeJS: Running "main"` sin excepción fatal; se registra como
+  defecto de PocketTool, no de PocketDeploy.
+- Repositorio limpio, 28 pruebas en verde y auditoría documental en verde.
 
 ## Modelo de datos
 
