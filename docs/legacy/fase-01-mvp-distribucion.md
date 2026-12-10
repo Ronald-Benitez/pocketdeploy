@@ -81,9 +81,9 @@ Estado al 2026-12-09:
 - Descarga e instalación por QR confirmada por el usuario en el teléfono
   personal.
 - `doctor`, `--dry-run`, servidor con token, panel y página móvil verificados.
-- Hallazgo ajeno al gestor: PocketTool `vc84` abre con pantalla blanca. Los logs
-  muestran `ReactNativeJS: Running "main"` sin excepción fatal; se registra como
-  defecto de PocketTool, no de PocketDeploy.
+- Hallazgo ajeno resuelto: PocketTool `vc84` abría con pantalla blanca. Se
+  investigó y corrigió en PocketTool Fase 34 (`SafeAreaProvider` + parche de
+  Expo Router); el gestor no era la causa.
 - Repositorio limpio, 28 pruebas en verde y auditoría documental en verde.
 
 ## Modelo de datos

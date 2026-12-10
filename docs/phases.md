@@ -34,8 +34,8 @@ El detalle de la Fase 1 vive en
 - Smoke test: `vc84` instalado y lanzado en el POCO por USB; descarga por QR
   confirmada en el teléfono personal.
 - 28 pruebas en verde y auditoría documental en verde.
-- Hallazgo ajeno: PocketTool `vc84` abre con pantalla blanca; los logs no
-  muestran excepción fatal. Es un defecto de la app, no del gestor.
+- Hallazgo ajeno resuelto: PocketTool `vc84` abría en blanco; se corrigió en su
+  Fase 34 (`SafeAreaProvider` + parche de Expo Router).
 
 ## Resultado Fase 0
 

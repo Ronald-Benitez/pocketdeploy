@@ -49,8 +49,9 @@ El estado, la fase activa y el histórico viven en
 - 28 pruebas unitarias y de integración con `npm test`.
 - Smoke test completado: `vc84` instalado y lanzado por USB en el POCO, y
   descarga por QR confirmada en el teléfono personal.
-- Hallazgo ajeno al gestor: PocketTool `vc84` abre con pantalla blanca. Los logs
-  no muestran excepción fatal; es un defecto de la app, no de PocketDeploy.
+- Hallazgo ajeno resuelto: PocketTool `vc84` abría en blanco; se corrigió en su
+  Fase 34 (`SafeAreaProvider` + parche de Expo Router). El gestor no era la
+  causa.
 
 ## Dos frentes
 
