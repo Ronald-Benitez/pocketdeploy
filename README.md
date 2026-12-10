@@ -1,0 +1,114 @@
+# PocketDeploy
+
+Gestor local de paquetes y actualizaciones Android para la PC. Indexa los APK
+que produce un proyecto, los sirve por LAN y opera el teléfono por ADB. El
+teléfono no necesita instalar nada para descargar: escanea un QR, abre una página
+y pulsa instalar.
+
+Nació para resolver dos fricciones concretas del desarrollo de PocketTool:
+
+- instalar el APK una y otra vez por USB, con el diálogo de MIUI que deniega la
+  instalación si nadie lo acepta;
+- pasarse el APK por WhatsApp al teléfono personal para probarlo.
+
+## Estado
+
+**Fase 0 — Base documental:** finalizada el 2026-12-09.
+**Fase 1 — MVP de distribución:** planificada.
+**Fase activa:** no hay.
+
+El estado, la fase activa y el histórico viven en
+[`docs/phases.md`](docs/phases.md).
+
+## Qué hace
+
+- **Registro de builds:** lee `dist/apk-local/*.apk` (o cualquier carpeta) y
+  extrae paquete, `versionCode`, `versionName`, ABI, tamaño, SHA-256 y notas.
+- **Servidor local:** web de escritorio y página móvil, con QR por build y
+  descarga directa.
+- **Frente USB:** detecta el teléfono conectado, instala, lanza la app, captura
+  la pantalla y lee `logcat`.
+- **Frente QR:** el teléfono personal descarga por Wi-Fi desde la PC. Sin USB,
+  sin WhatsApp y sin instalar un gestor en el teléfono.
+- **Doctor de MIUI:** detecta `INSTALL_FAILED_USER_RESTRICTED` y guía para
+  limpiar la lista de instalaciones rechazadas y activar la depuración segura.
+- **Interfaz para agentes:** CLI primero; API HTTP y, más adelante, un servidor
+  MCP como envoltorio de los mismos comandos.
+
+## Dos frentes
+
+```
+PocketTool/dist/apk-local/*.apk
+        │  watch o `pocketdeploy add`
+        ▼
+  PocketDeploy (Node en la PC)
+  ├─ registro + metadatos + SHA-256
+  ├─ web + QR + descarga
+  └─ adb: install, launch, screenshot, logcat
+        │
+        ├── USB ──▶ POCO X3 Pro (instalación desatendida con ajustes)
+        └── LAN ──▶ teléfono personal (QR + descarga + un toque)
+```
+
+## Tecnología
+
+- Node 22, sin framework y sin Docker.
+- Web en HTML/CSS/JS puro.
+- `adb` del Android SDK para el frente USB.
+- `aapt`/`apksigner` cuando estén disponibles para enriquecer metadatos.
+- Dependencias mínimas: generador de QR y poco más.
+
+## Documentación
+
+- [Índice y contrato documental](docs/README.md)
+- [Estado e histórico de fases](docs/phases.md)
+- [Arquitectura](docs/architecture/overview.md)
+- [CLI](docs/architecture/cli.md)
+- [Servidor y API](docs/architecture/server.md)
+- [APK y metadatos](docs/architecture/apk.md)
+- [Dispositivos, ADB y MIUI](docs/architecture/devices.md)
+- [Red, QR y web](docs/architecture/network.md)
+- [Seguridad](docs/architecture/security.md)
+- [Integración con PocketTool](docs/architecture/integration.md)
+- [Diseño de la web](docs/design/overview.md)
+- [Plan de la Fase 1](docs/plans/fase-01-mvp-distribucion.md)
+- [Histórico](docs/legacy/README.md)
+
+## Ejecutar
+
+Todavía no hay código de producto. Cuando exista el MVP:
+
+```bash
+npm link                    # deja `pocketdeploy` en PATH
+pocketdeploy add dist/apk-local/PocketTool-4.1.0-vc84-arm64-v8a.apk
+pocketdeploy serve          # http://<ip-lan>:8787
+pocketdeploy devices
+pocketdeploy install --serial <serial> --latest
+```
+
+## Verificación
+
+```bash
+npm run docs:audit
+node --test
+```
+
+El smoke test real se define en la
+[Fase 1](docs/plans/fase-01-mvp-distribucion.md).
+
+## Seguridad y MIUI
+
+- El servidor es solo para LAN y exige token en las rutas de escritura y
+  descarga. No lo expongas a Internet.
+- Los APK de desarrollo suelen estar firmados con la clave debug de Expo. No
+  sirven para publicar y deben conservar la misma firma para actualizar.
+- En MIUI, la instalación desatendida no está garantizada. El camino fiable es
+  configurar el teléfono una vez y, si hace falta, pulsar el diálogo. En el
+  teléfono personal, un toque manual tras el QR es el comportamiento esperado.
+
+## Relación con PocketTool
+
+PocketDeploy es un proyecto independiente. PocketTool lo consume para publicar
+sus builds y probar en el teléfono. La integración prevista es un flag
+`apk-local --publish` o un watcher sobre `dist/apk-local`, sin acoplar el gestor
+al código de la app.

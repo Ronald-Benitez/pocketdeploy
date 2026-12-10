@@ -1,0 +1,91 @@
+# CLI
+
+**Cuándo leer:** al añadir un comando, cambiar salidas, definir códigos de error
+o automatizar PocketDeploy desde un agente.
+**Resumen:** la CLI es la interfaz principal. Todos los comandos funcionan sin el
+servidor, salvo `serve`; `--json` produce salida estable para agentes.
+**Secciones:** Contrato · Comandos · Opciones · Salidas · Errores · Agentes.
+
+## Contrato
+
+- Ejecutable: `pocketdeploy` (binario de `bin/pocketdeploy.js`).
+- Sin el servidor levantado, `add`, `list`, `devices`, `install`, `launch`,
+  `shot`, `logs` y `doctor` deben funcionar.
+- `serve` es el único comando de larga duración.
+- Los comandos son idempotentes cuando tiene sentido: registrar el mismo APK dos
+  veces no duplica la entrada.
+- Ningún comando borra builds sin `--force` o confirmación interactiva.
+- La salida humana es breve; la salida `--json` es la fuente para scripts.
+
+## Comandos
+
+| Comando | Uso | Efecto |
+| --- | --- | --- |
+| `add <apk>` | Registrar un build | Calcula metadatos y lo añade al registro |
+| `list` | Listar builds | Tabla ordenada por fecha |
+| `serve` | Levantar servidor y web | API + QR + descargas |
+| `watch <dir>` | Vigilar una carpeta | Registra APK nuevos automáticamente |
+| `devices` | Listar dispositivos | Serial, modelo, Android, ABI, app instalada |
+| `install <id>` | Instalar un build | `adb install -r`, con comprobaciones |
+| `launch` | Abrir la app | Lanza el paquete del build instalado |
+| `shot` | Captura de pantalla | PNG del dispositivo |
+| `logs` | Leer `logcat` | Últimas N líneas, filtrables |
+| `doctor` | Diagnosticar MIUI/ADB | Comprobaciones y pasos accionables |
+| `qr <id>` | Mostrar URL/QR | URL de descarga y QR en terminal o archivo |
+| `prune` | Limpiar entradas | Elimina referencias a APK inexistentes |
+
+## Opciones
+
+| Opción | Aplica a | Uso |
+| --- | --- | --- |
+| `--serial <serial>` | Comandos de dispositivo | Selecciona el teléfono |
+| `--latest` | `install` | Usa el build más reciente compatible |
+| `--abi <abi>` | `add`, `install` | Filtra o fuerza ABI |
+| `--notes <texto>` | `add` | Notas del build |
+| `--channel <nombre>` | `add`, `list` | Canal lógico (`dev`, `preview`) |
+| `--port <n>` | `serve` | Puerto, por defecto 8787 |
+| `--host <ip>` | `serve` | Interfaz, por defecto LAN |
+| `--json` | Todos | Salida JSON estable |
+| `--force` | `prune`, `install` | Salta confirmaciones seguras |
+
+## Salidas
+
+Humana:
+
+```
+$ pocketdeploy list
+ID        VERSIÓN   VC   ABI          TAMAÑO   FECHA
+a1b2c3d4  4.1.0     84   arm64-v8a    51.7 MB  2026-12-09 18:39
+```
+
+`--json` devuelve un objeto con `ok`, `data` y `warnings`:
+
+```json
+{
+  "ok": true,
+  "data": [{ "id": "a1b2c3d4", "versionName": "4.1.0", "versionCode": 84 }],
+  "warnings": []
+}
+```
+
+## Errores
+
+- Código `0`: éxito.
+- Código `1`: error de uso o validación.
+- Código `2`: error de entorno (sin `adb`, sin dispositivo, sin `aapt`).
+- Código `3`: error de instalación del dispositivo.
+- Código `4`: error de red o servidor.
+
+Cada error imprime `code`, mensaje y detalle real. En `--json`, el error va en
+`error: { code, message, detail }`. No se muestra “la acción no se pudo
+completar” sin causa.
+
+## Agentes
+
+- Preferir `--json` y `--serial` explícito.
+- No ejecutar `install` sobre varios dispositivos sin confirmación.
+- `doctor` antes de reintentar una instalación fallida.
+- `add` acepta rutas absolutas y relativas; el agente debe pasar la ruta del APK
+  recién compilado.
+- Los comandos no abren un editor interactivo ni piden input si reciben
+  `--json`.

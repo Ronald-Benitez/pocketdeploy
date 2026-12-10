@@ -1,0 +1,12 @@
+{
+  "name": "pocketdeploy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gestor local de paquetes y actualizaciones Android por LAN y ADB.",
+  "scripts": {
+    "docs:audit": "node scripts/docs-audit.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
