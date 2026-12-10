@@ -1,20 +1,19 @@
-# Integración con PocketTool
+# Integración con proyectos
 
-**Cuándo leer:** al conectar PocketDeploy con `npm run apk-local`, automatizar la
-publicación o documentar el flujo de prueba en el teléfono.
-**Resumen:** PocketTool produce APK en `dist/apk-local/`; PocketDeploy los indexa
-y los publica. La integración es opcional y desacoplada: un flag de publicación o
-un watcher sobre la carpeta.
+**Cuándo leer:** al conectar PocketDeploy con `npm run apk-local` de cualquier
+proyecto, automatizar la publicación o documentar el flujo de prueba en el
+teléfono.
+**Resumen:** cada proyecto produce sus APK en una carpeta; PocketDeploy los
+indexa y los publica. La integración es opcional y desacoplada: un flag de
+publicación o un watcher sobre la carpeta. PocketTool es el primer caso, no el
+único.
 **Secciones:** Flujo · Publicación · Watcher · Comando · Versionado · ABI ·
-Notas · Fallos · Futuro.
+Multi-proyecto · Notas · Fallos · Futuro.
 
 ## Flujo
 
 ```
-npm run apk-local -- --abi arm64-v8a
-        │
-        ▼
-PocketTool/dist/apk-local/PocketTool-<version>-vc<N>-<abi>.apk
+Proyecto/dist/apk-local/MiApp-<version>-vc<N>-<abi>.apk
         │
         ├─ pocketdeploy add <ruta> --notes "..."
         └─ pocketdeploy watch dist/apk-local
@@ -22,11 +21,11 @@ PocketTool/dist/apk-local/PocketTool-<version>-vc<N>-<abi>.apk
         ▼
 http://<ip-lan>:8787  ── QR ──▶ teléfono personal
         │
-        └── adb ──▶ POCO por USB
+        └── adb ──▶ dispositivo de pruebas por USB
 ```
 
-PocketTool no importa código de PocketDeploy. La integración es por archivos,
-CLI y, opcionalmente, HTTP.
+La app no importa código de PocketDeploy. La integración es por archivos, CLI y,
+opcionalmente, HTTP.
 
 ## Publicación
 
@@ -48,12 +47,14 @@ build termina igual y solo muestra un aviso.
 - Deduplica por SHA-256.
 - No borra entradas si el archivo desaparece; `prune` lo hace explícitamente.
 - Registra el evento con ruta, tamaño y versión.
+- Admite varias carpetas y paquetes; no asume que todos los APK son de la misma
+  app.
 
 ## Comando
 
 Comando de OpenCode previsto: `/publicar-apk`.
 
-1. Ejecuta `npm run apk-local` en PocketTool (o usa el APK indicado).
+1. Ejecuta `npm run apk-local` en el proyecto (o usa el APK indicado).
 2. Llama a `pocketdeploy add` con notas.
 3. Si hay un dispositivo USB, ofrece instalar y lanzar.
 4. Muestra la URL/QR para el teléfono personal.
@@ -63,27 +64,41 @@ El comando no compila si el usuario solo quiere registrar un APK existente.
 
 ## Versionado
 
-- PocketTool usa `app.json` y `--version-code`; el gestor no los cambia.
+- Cada proyecto usa su `app.json` y su `--version-code`; el gestor no los cambia.
 - El gestor avisa si el `versionCode` no es mayor que el instalado.
 - Para que Android acepte la actualización, la firma debe ser la misma y el
   `versionCode` mayor.
-- Los builds locales usan la clave debug de Expo; no se publican en Play.
+- Los builds locales suelen usar la clave debug de Expo; no se publican en Play.
 - Las notas pueden salir de `src/release-notes/` o de `--notes`.
 
 ## ABI
 
-- El POCO X3 Pro es `arm64-v8a`.
-- El emulador suele ser `x86_64`.
-- El gestor lee la ABI del dispositivo y recomienda el build compatible.
+- El dispositivo de pruebas puede ser `arm64-v8a` o `x86_64`; el gestor lee la
+  ABI real y recomienda el build compatible.
 - Si solo hay una ABI y no coincide, se detiene con un mensaje claro.
 - Un APK universal sirve para ambos, pero pesa más.
+
+## Multi-proyecto
+
+- El registro indexa cualquier número de paquetes; `list`, `/api/builds` y
+  `/latest` aceptan `package`.
+- La instalación usa el paquete del build elegido, no un paquete global.
+- Cada dispositivo guarda su último paquete instalado (`lastPackages` por
+  `serial`); así dos teléfonos pueden probar proyectos distintos a la vez.
+- `install --latest` sin `--package` usa el último paquete de ese dispositivo
+  (`lastPackages[serial]`) y, si no hay, el último build global.
+- `launch` sin `--package` usa el último paquete de ese dispositivo.
+- La web muestra el paquete de cada build y nunca lanza “el último build” a
+  ciegas.
+- No hay nombre de app, package ni carpeta obligatoria en el código ni en la
+  configuración.
 
 ## Notas
 
 - Las notas del build son texto libre; se muestran en la web y en la página
   móvil.
 - No se inventan notas ni se copian claves internas.
-- Si hay notas de release en PocketTool, el comando puede enlazarlas, no
+- Si el proyecto tiene notas de release, el comando puede enlazarlas, no
   duplicarlas.
 
 ## Fallos

@@ -24,6 +24,9 @@ El estado, la fase activa y el histórico viven en
 
 - **Registro de builds:** lee `dist/apk-local/*.apk` (o cualquier carpeta) y
   extrae paquete, `versionCode`, `versionName`, ABI, tamaño, SHA-256 y notas.
+- **Multi-proyecto:** convive con varios paquetes y proyectos en el mismo
+  registro; instala, lanza y filtra por `package` sin asumir una app concreta.
+  Cada dispositivo recuerda el último paquete instalado.
 - **Servidor local:** web de escritorio y página móvil, con QR por build y
   descarga directa.
 - **Frente USB:** detecta el teléfono conectado, instala, lanza la app, captura
@@ -46,7 +49,7 @@ El estado, la fase activa y el histórico viven en
   captura y `logcat`.
 - `install --dry-run` para comprobar paquete, versión y ABI antes de tocar el
   teléfono.
-- 28 pruebas unitarias y de integración con `npm test`.
+- 30 pruebas unitarias y de integración con `npm test`.
 - Smoke test completado: `vc84` instalado y lanzado por USB en el POCO, y
   descarga por QR confirmada en el teléfono personal.
 - Hallazgo ajeno resuelto: PocketTool `vc84` abría en blanco; se corrigió en su
@@ -56,15 +59,15 @@ El estado, la fase activa y el histórico viven en
 ## Dos frentes
 
 ```
-PocketTool/dist/apk-local/*.apk
+Proyecto/dist/apk-local/*.apk     ← cualquier app Android
         │  watch o `pocketdeploy add`
         ▼
   PocketDeploy (Node en la PC)
-  ├─ registro + metadatos + SHA-256
+  ├─ registro multi-paquete + metadatos + SHA-256
   ├─ web + QR + descarga
   └─ adb: install, launch, screenshot, logcat
         │
-        ├── USB ──▶ POCO X3 Pro (instalación desatendida con ajustes)
+        ├── USB ──▶ dispositivo de pruebas (instalación desatendida con ajustes)
         └── LAN ──▶ teléfono personal (QR + descarga + un toque)
 ```
 
@@ -87,7 +90,7 @@ PocketTool/dist/apk-local/*.apk
 - [Dispositivos, ADB y MIUI](docs/architecture/devices.md)
 - [Red, QR y web](docs/architecture/network.md)
 - [Seguridad](docs/architecture/security.md)
-- [Integración con PocketTool](docs/architecture/integration.md)
+- [Integración con proyectos](docs/architecture/integration.md)
 - [Diseño de la web](docs/design/overview.md)
 - [Plan de la Fase 1](docs/plans/fase-01-mvp-distribucion.md)
 - [Histórico](docs/legacy/README.md)
@@ -98,7 +101,7 @@ PocketTool/dist/apk-local/*.apk
 npm install
 npm link                    # deja `pocketdeploy` en PATH (opcional)
 
-pocketdeploy add /ruta/a/PocketTool-4.1.0-vc84-arm64-v8a.apk --notes "Prueba"
+pocketdeploy add /ruta/a/MiApp-1.0.0-vc10-arm64-v8a.apk --notes "Prueba"
 pocketdeploy serve          # http://<ip-lan>:8787
 pocketdeploy devices
 pocketdeploy install --latest --serial <serial>
@@ -138,9 +141,10 @@ El smoke test real se define en la
   configurar el teléfono una vez y, si hace falta, pulsar el diálogo. En el
   teléfono personal, un toque manual tras el QR es el comportamiento esperado.
 
-## Relación con PocketTool
+## Relación con los proyectos
 
-PocketDeploy es un proyecto independiente. PocketTool lo consume para publicar
-sus builds y probar en el teléfono. La integración prevista es un flag
-`apk-local --publish` o un watcher sobre `dist/apk-local`, sin acoplar el gestor
-al código de la app.
+PocketDeploy es un proyecto independiente y agnóstico. Cualquier app Android
+puede publicar sus builds y probarlos en el teléfono; PocketTool es el primer
+consumidor, no un requisito. La integración es por archivos, CLI y HTTP: un flag
+`apk-local --publish`, un watcher sobre `dist/apk-local` o una llamada a la API.
+El gestor no importa código de la app ni asume su paquete.

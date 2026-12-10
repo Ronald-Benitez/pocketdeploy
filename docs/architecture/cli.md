@@ -25,9 +25,9 @@ servidor, salvo `serve`; `--json` produce salida estable para agentes.
 | `list` | Listar builds | Tabla ordenada por fecha |
 | `serve` | Levantar servidor y web | API + QR + descargas |
 | `watch <dir>` | Vigilar una carpeta | Registra APK nuevos automáticamente |
-| `devices` | Listar dispositivos | Serial, modelo, Android, ABI, app instalada |
+| `devices` | Listar dispositivos | Serial, modelo, Android, ABI, app del paquete elegido |
 | `install <id>` | Instalar un build | `adb install -r`, con comprobaciones |
-| `launch` | Abrir la app | Lanza el paquete del build instalado |
+| `launch` | Abrir la app | Lanza el último paquete de ese dispositivo o `--package` |
 | `shot` | Captura de pantalla | PNG del dispositivo |
 | `logs` | Leer `logcat` | Últimas N líneas, filtrables |
 | `doctor` | Diagnosticar MIUI/ADB | Comprobaciones y pasos accionables |
@@ -40,11 +40,11 @@ servidor, salvo `serve`; `--json` produce salida estable para agentes.
 | Opción | Aplica a | Uso |
 | --- | --- | --- |
 | `--serial <serial>` | Comandos de dispositivo | Selecciona el teléfono |
-| `--latest` | `install` | Usa el build más reciente compatible |
+| `--latest` | `install` | Build más reciente del paquete del dispositivo, o global |
 | `--abi <abi>` | `add`, `install` | Filtra o fuerza ABI |
 | `--notes <texto>` | `add` | Notas del build |
 | `--channel <nombre>` | `add`, `list` | Canal lógico (`dev`, `preview`) |
-| `--package <paquete>` | `add`, `install` | Fuerza o filtra el paquete |
+| `--package <paquete>` | `devices`, `add`, `install`, `launch` | Fuerza o filtra el paquete |
 | `--copy` | `add` | Copia el APK a `data/apks/` |
 | `--auto-accept` | `install` | Pulsa el diálogo visible de MIUI |
 | `--dry-run` | `install` | Comprueba sin instalar |

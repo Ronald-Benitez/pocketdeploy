@@ -55,6 +55,24 @@ test('registro: alta, deduplicación y consulta', () => {
   }
 });
 
+test('registro: recuerda el último paquete por dispositivo', () => {
+  const dataDir = makeTempDir();
+  const config = { lastPackage: null, lastSerial: null, lastPackages: {} };
+
+  try {
+    registry.updateConfigAfterInstall(dataDir, config, 'device-a', 'com.uno');
+    registry.updateConfigAfterInstall(dataDir, config, 'device-b', 'com.dos');
+    registry.updateConfigAfterInstall(dataDir, config, 'device-a', 'com.tres');
+
+    const stored = require('../src/config').loadConfig(dataDir);
+    assert.equal(stored.lastPackage, 'com.tres');
+    assert.equal(stored.lastPackages['device-a'], 'com.tres');
+    assert.equal(stored.lastPackages['device-b'], 'com.dos');
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('registro: filtros por ABI y paquete', () => {
   const dataDir = makeTempDir();
   const arm = path.join(dataDir, 'Test-1.0.0-vc10-arm64-v8a.apk');

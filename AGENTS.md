@@ -24,7 +24,7 @@ El estado vigente, la fase activa y el histórico viven en
 | ADB, dispositivos y MIUI | `docs/architecture/devices.md` | `pocketdeploy-adb` |
 | LAN, QR, web y PWA | `docs/architecture/network.md` | `pocketdeploy-web` |
 | Seguridad y token | `docs/architecture/security.md` | `pocketdeploy-core` |
-| Integración con PocketTool | `docs/architecture/integration.md` | — |
+| Integración con proyectos | `docs/architecture/integration.md` | — |
 | Diseño de la web | `docs/design/AGENTS.md`, `docs/design/overview.md` | `pocketdeploy-web` |
 | Verificación y cierre | `docs/README.md` | `/verificar`, `/cerrar-fase` |
 | Auditar documentación | `docs/README.md` | `/docs-audit` |
@@ -38,6 +38,9 @@ El estado vigente, la fase activa y el histórico viven en
   justificadas (por ejemplo, un generador de QR).
 - **Red:** el servidor escucha en la LAN con token. No hardcodees IPs; detecta
   la interfaz activa y excluye `docker`, `virbr` y loops.
+- **Multi-proyecto:** no asumas un paquete, una app ni una carpeta. Todo se
+  identifica por `package` y se filtra por `serial`; el registro convive con
+  varios proyectos y cada dispositivo recuerda su último paquete.
 - **APK:** la metadata se lee del APK (`aapt`) y se verifica con SHA-256. El
   nombre del archivo es una pista, no la fuente de verdad.
 - **Actualizaciones:** avisa si el `versionCode` no sube o si cambia la firma.

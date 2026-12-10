@@ -26,7 +26,7 @@ Orden de preferencia:
 1. `aapt dump badging <apk>` para `package`, `versionCode`, `versionName` y
    `native-code`.
 2. `apksigner verify --print-certs <apk>` para la huella del certificado.
-3. Nombre del archivo como fallback: `PocketTool-<version>-vc<N>-<abi>.apk`.
+3. Nombre del archivo como fallback: `MiApp-<version>-vc<N>-<abi>.apk`.
 4. `stat` para tamaño y fecha.
 
 Si `aapt` no está disponible, el registro funciona con el fallback y marca

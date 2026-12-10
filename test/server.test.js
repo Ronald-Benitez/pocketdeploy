@@ -7,7 +7,81 @@ const os = require('node:os');
 const path = require('node:path');
 
 const registry = require('../src/registry');
+const adb = require('../src/adb');
 const { startServer } = require('../src/server');
+
+test('servidor: resuelve el paquete por dispositivo en multi-proyecto', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketdeploy-server-'));
+  const config = {
+    schema: 1,
+    port: 0,
+    host: '127.0.0.1',
+    token: 'test-token',
+    defaultChannel: 'dev',
+    lastPackage: 'com.global',
+    lastSerial: 'device-a',
+    lastPackages: { 'device-a': 'com.uno', 'device-b': 'com.dos' },
+  };
+
+  const originalListDevices = adb.listDevices;
+  const originalGetDeviceInfo = adb.getDeviceInfo;
+  const originalLaunch = adb.launch;
+  const launched = [];
+  adb.listDevices = () => [
+    { serial: 'device-a', state: 'device' },
+    { serial: 'device-b', state: 'device' },
+  ];
+  adb.getDeviceInfo = (serial, packageName) => ({
+    serial,
+    abi: 'arm64-v8a',
+    app: packageName ? { package: packageName } : null,
+  });
+  adb.launch = (serial, packageName) => {
+    launched.push({ serial, packageName });
+    return { ok: true };
+  };
+
+  const { server } = startServer({ dataDir, config, logger: { log() {} } });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    let response = await fetch(`${base}/api/devices?t=test-token`);
+    assert.equal(response.status, 200);
+    let devices = (await response.json()).data;
+    assert.equal(devices.find((d) => d.serial === 'device-a').app.package, 'com.uno');
+    assert.equal(devices.find((d) => d.serial === 'device-b').app.package, 'com.dos');
+
+    response = await fetch(`${base}/api/devices?t=test-token&package=com.forzado`);
+    devices = (await response.json()).data;
+    assert.equal(devices[0].app.package, 'com.forzado');
+    assert.equal(devices[1].app.package, 'com.forzado');
+
+    response = await fetch(`${base}/api/devices/device-a/launch?t=test-token`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(launched.at(-1).packageName, 'com.uno');
+
+    response = await fetch(`${base}/api/devices/device-b/launch?t=test-token`, {
+      method: 'POST',
+      body: JSON.stringify({ package: 'com.elegido' }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(launched.at(-1).packageName, 'com.elegido');
+  } finally {
+    adb.listDevices = originalListDevices;
+    adb.getDeviceInfo = originalGetDeviceInfo;
+    adb.launch = originalLaunch;
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
 
 test('servidor: salud, token, builds, QR, descarga y cookies', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketdeploy-server-'));

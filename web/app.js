@@ -318,11 +318,10 @@ const runLogs = async (serial) => {
 };
 
 const runLaunch = async (serial) => {
-  const latest = state.builds[0];
   try {
     await api(`/api/devices/${encodeURIComponent(serial)}/launch`, {
       method: 'POST',
-      body: JSON.stringify({ package: latest?.package }),
+      body: JSON.stringify({}),
     });
     toast('App lanzada.');
   } catch (error) {

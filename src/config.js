@@ -26,6 +26,7 @@ const defaultConfig = () => ({
   defaultChannel: 'dev',
   lastPackage: null,
   lastSerial: null,
+  lastPackages: {},
 });
 
 const loadConfig = (dataDir) => {
@@ -43,6 +44,9 @@ const loadConfig = (dataDir) => {
   if (!Number.isInteger(config.port) || config.port <= 0) config.port = 8787;
   if (!config.host) config.host = '0.0.0.0';
   if (!config.defaultChannel) config.defaultChannel = 'dev';
+  if (!config.lastPackages || typeof config.lastPackages !== 'object') {
+    config.lastPackages = {};
+  }
   return config;
 };
 

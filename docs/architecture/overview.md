@@ -13,12 +13,14 @@ Decisiones · Restricciones.
 Separar la distribución de APK del proyecto que los produce. Un build termina en
 una carpeta; PocketDeploy lo registra, lo publica en la LAN y lo instala en el
 dispositivo correcto sin depender de WhatsApp, memorias USB ni un emulador.
+Convive con varios proyectos y paquetes a la vez; no asume una app concreta.
 
 ## Límites
 
 **Dentro del alcance:**
 
 - indexar APK locales y enriquecer sus metadatos;
+- indexar y operar varios paquetes y proyectos en el mismo registro;
 - servirlos por LAN con QR y página móvil;
 - instalar, lanzar, capturar y leer logs del dispositivo por ADB;
 - diagnosticar las restricciones de MIUI y ayudar a resolverlas;

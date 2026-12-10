@@ -110,7 +110,7 @@ desconocidas” ni ajustes de seguridad.
 
 | Dispositivo | Camino | Qué valida |
 | --- | --- | --- |
-| POCO X3 Pro (MIUI 13, Android 12) | USB | Doctor, install, launch, screenshot, logs |
+| Dispositivo de pruebas (MIUI 13, Android 12) | USB | Doctor, install, launch, screenshot, logs |
 | Emulador Android | USB | Fallback de desarrollo, no requisito |
 | Teléfono personal | QR/LAN | Descarga, MIME, un toque de instalación |
 | Sin dispositivo | — | Errores claros y salida `--json` |

@@ -15,8 +15,9 @@ Decisiones.
 | --- | --- | --- |
 | Fase 0 — Base documental y contrato | ✅ Finalizada | 2026-12-09 |
 | Fase 1 — MVP de distribución | ✅ Finalizada | 2026-12-09 |
+| Fase 1.1 — Agnosticismo multi-proyecto | ✅ Finalizada | 2026-12-09 |
 | Fase 2 — MIUI y operación robusta | ⏳ Planificada | — |
-| Fase 3 — Integración con PocketTool y agentes | ⏳ Planificada | — |
+| Fase 3 — Integración con proyectos y agentes | ⏳ Planificada | — |
 | Fase 4 — PWA, companion y OTA opcional | ⏳ Planificada | — |
 
 ## Fase activa
@@ -24,6 +25,19 @@ Decisiones.
 No hay fase activa. La siguiente es la Fase 2 — MIUI y operación robusta.
 El detalle de la Fase 1 vive en
 [`legacy/fase-01-mvp-distribucion.md`](legacy/fase-01-mvp-distribucion.md).
+
+## Resultado Fase 1.1
+
+- Eliminado el último acoplamiento a PocketTool en el código: el nombre de
+  descarga ya no cae a `PocketTool` y usa el paquete o `app`.
+- `lastPackages[serial]`: cada dispositivo recuerda su último paquete instalado;
+  `install --latest`, `launch` y `/api/devices` lo prefieren antes del fallback
+  global.
+- La web ya no lanza “el último build” sin contexto; deja que el servidor
+  resuelva el paquete por dispositivo.
+- Documentación generalizada: integración multi-proyecto, ejemplos neutros y
+  contrato de `package`/`serial` explícito.
+- Verificación: 30 pruebas en verde y auditoría documental en verde.
 
 ## Resultado Fase 1
 

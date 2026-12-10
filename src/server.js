@@ -164,7 +164,7 @@ const serveApk = (req, res, build) => {
       { detail: build.path }
     );
   }
-  const filename = `${safeFilePart(build.label || build.package || 'PocketTool')}-${safeFilePart(build.versionName || 'build')}-vc${build.versionCode ?? '0'}-${safeFilePart(build.abi)}.apk`;
+  const filename = `${safeFilePart(build.label || build.package || 'app')}-${safeFilePart(build.versionName || 'build')}-vc${build.versionCode ?? '0'}-${safeFilePart(build.abi)}.apk`;
   const stat = fs.statSync(build.path);
   res.writeHead(200, {
     'Content-Type': 'application/vnd.android.package-archive',
@@ -336,13 +336,19 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
       }
 
       if (pathname === '/api/devices' && req.method === 'GET') {
-        const fallbackPackage =
+        const requestedPackage = url.searchParams.get('package') || null;
+        const globalFallback =
           resolvedConfig.lastPackage ||
           registry.latestBuild(resolvedDataDir, {})?.package ||
           null;
-        const devices = adb
-          .listDevices()
-          .map((device) => deviceSummary(device, fallbackPackage));
+        const devices = adb.listDevices().map((device) =>
+          deviceSummary(
+            device,
+            requestedPackage ||
+              resolvedConfig.lastPackages?.[device.serial] ||
+              globalFallback
+          )
+        );
         return sendJson(res, 200, { ok: true, data: devices });
       }
 
@@ -353,11 +359,16 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
 
         if (action === 'install' && req.method === 'POST') {
           const body = await readBody(req);
+          const targetPackage =
+            body.package ||
+            resolvedConfig.lastPackages?.[serial] ||
+            resolvedConfig.lastPackage ||
+            undefined;
           const build = body.buildId
             ? registry.findBuild(resolvedDataDir, { id: body.buildId })
             : registry.findBuild(resolvedDataDir, {
                 latest: true,
-                package: body.package,
+                package: targetPackage,
                 abi: body.abi,
               });
           const { checks } = checkInstall(serial, build);
@@ -403,7 +414,16 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
 
         if (action === 'launch' && req.method === 'POST') {
           const body = await readBody(req);
-          const packageName = body.package || resolvedConfig.lastPackage;
+          const packageName =
+            body.package ||
+            resolvedConfig.lastPackages?.[serial] ||
+            resolvedConfig.lastPackage;
+          if (!packageName) {
+            throw new PocketDeployError(
+              'PACKAGE_REQUIRED',
+              'Falta el paquete; instala un build o envía package.'
+            );
+          }
           const result = adb.launch(serial, packageName);
           return sendJson(res, result.ok ? 200 : 500, {
             ok: result.ok,

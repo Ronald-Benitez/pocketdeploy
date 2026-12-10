@@ -210,7 +210,7 @@ Globales:
   --version        Versión
 
 Ejemplos:
-  pocketdeploy add dist/apk-local/PocketTool-4.1.0-vc84-arm64-v8a.apk --notes "Prueba"
+  pocketdeploy add dist/apk-local/MiApp-1.0.0-vc10-arm64-v8a.apk --notes "Prueba"
   pocketdeploy serve --port 8787
   pocketdeploy install --latest --serial e6194ac1
   pocketdeploy doctor --serial e6194ac1`);
@@ -364,11 +364,16 @@ const cmdWatch = async (args, ctx) => {
 };
 
 const cmdDevices = (args, ctx) => {
-  parse(args, {});
+  const { options } = parse(args, { values: ['package'] });
+  const config = configModule.loadConfig(ctx.dataDir);
+  const globalFallback =
+    config.lastPackage || registry.latestBuild(ctx.dataDir, {})?.package || null;
   const devices = adb.listDevices().map((device) => {
     if (device.state !== 'device') return device;
     try {
-      const info = adb.getDeviceInfo(device.serial, null);
+      const packageName =
+        options.package || config.lastPackages?.[device.serial] || globalFallback;
+      const info = adb.getDeviceInfo(device.serial, packageName);
       return {
         serial: info.serial,
         state: info.state,
@@ -396,10 +401,15 @@ const cmdInstall = async (args, ctx) => {
   }
 
   const device = adb.requireDevice(options.serial);
+  const config = configModule.loadConfig(ctx.dataDir);
+  const latestPackage =
+    options.latest && !options.package
+      ? config.lastPackages?.[device.serial] || config.lastPackage || undefined
+      : undefined;
   const build = registry.findBuild(ctx.dataDir, {
     id: positional[0],
     latest: Boolean(options.latest),
-    package: options.package,
+    package: options.package || latestPackage,
     abi: options.abi || (options.latest ? adb.getDeviceInfo(device.serial, null).abi : undefined),
   });
 
@@ -469,7 +479,11 @@ const cmdInstall = async (args, ctx) => {
 const cmdLaunch = (args, ctx) => {
   const { options } = parse(args, { values: ['serial', 'package'] });
   const config = configModule.loadConfig(ctx.dataDir);
-  let packageName = options.package || config.lastPackage;
+  const device = adb.requireDevice(options.serial);
+  let packageName =
+    options.package ||
+    config.lastPackages?.[device.serial] ||
+    config.lastPackage;
   if (!packageName) {
     const latest = registry.latestBuild(ctx.dataDir, {});
     packageName = latest?.package || null;
@@ -477,7 +491,6 @@ const cmdLaunch = (args, ctx) => {
   if (!packageName) {
     throw new PocketDeployError('PACKAGE_REQUIRED', 'Falta el paquete; usa --package.');
   }
-  const device = adb.requireDevice(options.serial);
   const result = adb.launch(device.serial, packageName);
   emit(ctx.json, { serial: device.serial, package: packageName, launch: result }, () => {
     if (result.ok) print(`Lanzado ${packageName} en ${device.serial}.`);

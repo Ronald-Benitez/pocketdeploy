@@ -43,8 +43,8 @@ duplicar reglas ni crear archivos gigantes.
   móvil, PWA, HTTP y firewall.
 - [`architecture/security.md`](architecture/security.md): modelo de amenaza,
   token, builds de desarrollo y límites.
-- [`architecture/integration.md`](architecture/integration.md): integración con
-  PocketTool, `apk-local`, watcher y comando `/publicar-apk`.
+- [`architecture/integration.md`](architecture/integration.md): integración
+  multi-proyecto, `apk-local`, watcher y comando `/publicar-apk`.
 - [`design/overview.md`](design/overview.md): contrato visual de la web de
   escritorio y la página móvil; reglas en [`design/AGENTS.md`](design/AGENTS.md).
 - [`legacy/README.md`](legacy/README.md): índice del archivo histórico; reglas

@@ -24,11 +24,18 @@ Registro · Errores · Concurrencia · Límites.
   "port": 8787,
   "host": "0.0.0.0",
   "token": "<aleatorio>",
-  "defaultChannel": "dev"
+  "defaultChannel": "dev",
+  "lastPackage": "com.ejemplo.app",
+  "lastPackages": {
+    "<serial>": "com.ejemplo.app"
+  }
 }
 ```
 
 - El token se genera en el primer arranque.
+- `lastPackages` guarda el último paquete instalado por dispositivo para que
+  varios proyectos convivan sin ambigüedad; `lastPackage` es solo el fallback
+  global.
 - `pocketdeploy serve --port 9000` no reescribe la configuración; solo aplica a
   esa ejecución.
 - La rotación de token es explícita: `pocketdeploy token --rotate`.
@@ -56,6 +63,10 @@ Registro · Errores · Concurrencia · Límites.
 | `GET` | `/health` | Estado del servidor |
 
 Filtros de `/api/builds` y `/latest`: `package`, `abi`, `channel`, `limit`.
+`/api/devices` acepta `?package=`; sin él usa el último paquete de cada
+dispositivo (`lastPackages[serial]`) y, como fallback, el último build global.
+`install` sin `buildId` y `launch` sin `package` usan el mismo criterio por
+dispositivo.
 
 ## Autenticación
 
@@ -74,7 +85,7 @@ Filtros de `/api/builds` y `/latest`: `package`, `abi`, `channel`, `limit`.
 ```json
 {
   "id": "a1b2c3d4",
-  "package": "com.empanada.PoketTool",
+  "package": "com.ejemplo.app",
   "versionName": "4.1.0",
   "versionCode": 84,
   "abi": "arm64-v8a",
