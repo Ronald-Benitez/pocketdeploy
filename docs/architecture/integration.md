@@ -80,16 +80,33 @@ El comando no compila si el usuario solo quiere registrar un APK existente.
 
 ## Multi-proyecto
 
-- El registro indexa cualquier número de paquetes; `list`, `/api/builds` y
-  `/latest` aceptan `package`.
-- La instalación usa el paquete del build elegido, no un paquete global.
-- Cada dispositivo guarda su último paquete instalado (`lastPackages` por
-  `serial`); así dos teléfonos pueden probar proyectos distintos a la vez.
-- `install --latest` sin `--package` usa el último paquete de ese dispositivo
-  (`lastPackages[serial]`) y, si no hay, el último build global.
-- `launch` sin `--package` usa el último paquete de ese dispositivo.
-- La web muestra el paquete de cada build y nunca lanza “el último build” a
-  ciegas.
+Cada proyecto conectado tiene `.devtools/project.json`:
+
+```json
+{
+  "schema": 1,
+  "id": "mi-app",
+  "name": "Mi App",
+  "builds": {
+    "dirs": ["dist/apk-local"],
+    "packages": [
+      { "id": "android", "package": "com.ejemplo.miapp", "label": "Mi App" }
+    ]
+  },
+  "design": { "workspace": "design/boardlab" }
+}
+```
+
+- `pocketdeploy project init` crea el manifiesto y registra el proyecto en
+  `$XDG_DATA_HOME/pocketdeploy/projects.json`.
+- Los builds y el estado por dispositivo viven en
+  `<proyecto>/.devtools/local/pocketdeploy/` (fuera de Git).
+- El gateway `serve` agrupa todos los proyectos; las rutas
+  `/api/projects/:id/...` aíslan builds, dispositivos y estado.
+- `install --latest` y `launch` usan el último paquete de ese dispositivo en el
+  proyecto activo; `--package` lo fuerza.
+- La web permite cambiar de proyecto y nunca lanza “el último build” a ciegas.
+- `--data-dir` sigue disponible como modo legado de una sola carpeta.
 - No hay nombre de app, package ni carpeta obligatoria en el código ni en la
   configuración.
 

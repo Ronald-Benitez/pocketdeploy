@@ -4,10 +4,10 @@
 histórico de PocketDeploy.
 **Resumen:** estado de las fases, fase activa y enlaces al plan y a la
 arquitectura. Las reglas no viven aquí.
-**Secciones:** Estado · Fase activa · Resultado Fase 0 · Resumen histórico ·
-Decisiones.
+**Secciones:** Estado · Fase activa · Resultado Fase 2 · Resultado Fase 1.1 ·
+Resumen histórico · Decisiones.
 
-**Última actualización:** 2026-12-09
+**Última actualización:** 2026-12-14
 
 ## Estado
 
@@ -16,15 +16,29 @@ Decisiones.
 | Fase 0 — Base documental y contrato | ✅ Finalizada | 2026-12-09 |
 | Fase 1 — MVP de distribución | ✅ Finalizada | 2026-12-09 |
 | Fase 1.1 — Agnosticismo multi-proyecto | ✅ Finalizada | 2026-12-09 |
-| Fase 2 — MIUI y operación robusta | ⏳ Planificada | — |
-| Fase 3 — Integración con proyectos y agentes | ⏳ Planificada | — |
-| Fase 4 — PWA, companion y OTA opcional | ⏳ Planificada | — |
+| Fase 2 — Proyecto, gateway y datos por proyecto | ✅ Finalizada | 2026-12-14 |
+| Fase 3 — MIUI y operación robusta | ⏳ Planificada | — |
+| Fase 4 — Integración con agentes y MCP opcional | ⏳ Planificada | — |
+| Fase 5 — PWA, companion y OTA opcional | ⏳ Planificada | — |
 
 ## Fase activa
 
-No hay fase activa. La siguiente es la Fase 2 — MIUI y operación robusta.
+No hay fase activa. La siguiente es la Fase 3 — MIUI y operación robusta.
 El detalle de la Fase 1 vive en
 [`legacy/fase-01-mvp-distribucion.md`](legacy/fase-01-mvp-distribucion.md).
+
+## Resultado Fase 2
+
+- Manifiesto `.devtools/project.json` compartido y descubrimiento desde el cwd;
+  estado de builds y último paquete por dispositivo en `.devtools/local/pocketdeploy/`
+  (fuera de Git).
+- Índice de proyectos en XDG y config/token del gateway fuera de Git.
+- Gateway multi-proyecto con `/api/projects`, `/api/projects/:id/...` y
+  compatibilidad con rutas antiguas; web con selector de proyecto.
+- CLI `project init|add|list|show|remove`, `--project`, estado JSON por
+  proyecto y modo legado `--data-dir`.
+- `npm run dist` genera `dist/pocketdeploy/` con `AGENTS.md` corto para agentes.
+- Verificación: 32 pruebas, `docs:audit`, smoke de proyecto y dry-run real.
 
 ## Resultado Fase 1.1
 

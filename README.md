@@ -1,83 +1,205 @@
 # PocketDeploy
 
 Gestor local de paquetes y actualizaciones Android para la PC. Indexa los APK
-que produce un proyecto, los sirve por LAN y opera el teléfono por ADB. El
-teléfono no necesita instalar nada para descargar: escanea un QR, abre una página
-y pulsa instalar.
+que produce un proyecto, calcula sus metadatos, los sirve por LAN con QR y opera
+el teléfono por ADB: instala, lanza, captura pantalla y lee logs.
 
-Nació para resolver dos fricciones concretas del desarrollo de PocketTool:
+PocketDeploy es agnóstico: convive con varios proyectos y paquetes en el mismo
+gateway, y cada proyecto conserva sus propios datos. No usa Docker, nube, root
+ni servicios externos.
 
-- instalar el APK una y otra vez por USB, con el diálogo de MIUI que deniega la
-  instalación si nadie lo acepta;
-- pasarse el APK por WhatsApp al teléfono personal para probarlo.
+## Qué problemas resuelve
 
-## Estado
+- **Instalar por USB una y otra vez:** `pocketdeploy install` llama a `adb`,
+  comprueba paquete, ABI, firma y `versionCode` antes de tocar el teléfono.
+- **Pasar APK por mensajería:** el servidor local publica cada build con QR y
+  página móvil; el teléfono personal descarga por Wi-Fi y confirma la
+  instalación con un toque.
+- **MIUI denegando instalaciones:** `doctor` detecta `INSTALL_FAILED_USER_RESTRICTED`
+  y explica cómo habilitar la instalación por USB; el auto-aceptado del diálogo
+  visible es opcional y nunca usa root.
+- **Varios proyectos mezclados:** el registro y el gateway distinguen proyectos,
+  paquetes y dispositivos; cada dispositivo recuerda su último paquete por
+  proyecto.
+- **Datos de proyectos dentro de la herramienta:** el estado de máquina vive en
+  el proyecto (`.devtools/local/`) o en XDG, nunca en el repo de PocketDeploy.
+- **Agentes con poco contexto:** el CLI acepta `--json`, descubre el proyecto
+  desde la carpeta actual y se distribuye como `dist/` ejecutable con un
+  contrato corto para agentes.
 
-**Fase 0 — Base documental:** finalizada el 2026-12-09.
-**Fase 1 — MVP de distribución:** finalizada el 2026-12-09.
-**Fase activa:** no hay; siguiente: Fase 2 — MIUI y operación robusta.
+## Arquitectura
 
-El estado, la fase activa y el histórico viven en
-[`docs/phases.md`](docs/phases.md).
-
-## Qué hace
-
-- **Registro de builds:** lee `dist/apk-local/*.apk` (o cualquier carpeta) y
-  extrae paquete, `versionCode`, `versionName`, ABI, tamaño, SHA-256 y notas.
-- **Multi-proyecto:** convive con varios paquetes y proyectos en el mismo
-  registro; instala, lanza y filtra por `package` sin asumir una app concreta.
-  Cada dispositivo recuerda el último paquete instalado.
-- **Servidor local:** web de escritorio y página móvil, con QR por build y
-  descarga directa.
-- **Frente USB:** detecta el teléfono conectado, instala, lanza la app, captura
-  la pantalla y lee `logcat`.
-- **Frente QR:** el teléfono personal descarga por Wi-Fi desde la PC. Sin USB,
-  sin WhatsApp y sin instalar un gestor en el teléfono.
-- **Doctor de MIUI:** detecta `INSTALL_FAILED_USER_RESTRICTED` y guía para
-  limpiar la lista de instalaciones rechazadas y activar la depuración segura.
-- **Interfaz para agentes:** CLI primero; API HTTP y, más adelante, un servidor
-  MCP como envoltorio de los mismos comandos.
-
-## Qué funciona hoy
-
-- Registro de APK con metadatos de `aapt`, firma de `apksigner`, SHA-256 y
-  fallback al nombre del archivo.
-- CLI: `add`, `list`, `serve`, `watch`, `devices`, `install`, `launch`, `shot`,
-  `logs`, `doctor`, `qr`, `prune` y `token`.
-- Servidor con token, panel de escritorio, página móvil y QR por build.
-- ADB: detección de dispositivos, doctor de MIUI, instalación, lanzamiento,
-  captura y `logcat`.
-- `install --dry-run` para comprobar paquete, versión y ABI antes de tocar el
-  teléfono.
-- 30 pruebas unitarias y de integración con `npm test`.
-- Smoke test completado: `vc84` instalado y lanzado por USB en el POCO, y
-  descarga por QR confirmada en el teléfono personal.
-- Hallazgo ajeno resuelto: PocketTool `vc84` abría en blanco; se corrigió en su
-  Fase 34 (`SafeAreaProvider` + parche de Expo Router). El gestor no era la
-  causa.
-
-## Dos frentes
-
-```
-Proyecto/dist/apk-local/*.apk     ← cualquier app Android
-        │  watch o `pocketdeploy add`
-        ▼
-  PocketDeploy (Node en la PC)
-  ├─ registro multi-paquete + metadatos + SHA-256
-  ├─ web + QR + descarga
-  └─ adb: install, launch, screenshot, logcat
-        │
-        ├── USB ──▶ dispositivo de pruebas (instalación desatendida con ajustes)
-        └── LAN ──▶ teléfono personal (QR + descarga + un toque)
+```text
+Proyecto conectado                          PocketDeploy (PC)
+┌──────────────────────────────┐            ┌─────────────────────────────┐
+│ .devtools/project.json       │  manifiesto│ CLI pocketdeploy            │
+│ .devtools/local/pocketdeploy │◀──────────▶│ Gateway HTTP :8787          │
+│ dist/apk-local/*.apk         │            │ Web escritorio / móvil / QR │
+│ design/boardlab/ (opcional)  │            │ ADB + doctor MIUI           │
+└──────────────────────────────┘            └──────────────┬──────────────┘
+                                                           │ USB / LAN
+                                                    teléfono Android
 ```
 
-## Tecnología
+- **Manifiesto compartido:** `.devtools/project.json` declara el proyecto, sus
+  carpetas de builds, paquetes y (si aplica) el workspace de BoardLab.
+- **Estado por proyecto:** builds registrados y último paquete por dispositivo
+  viven en `.devtools/local/pocketdeploy/` (ignorado por Git).
+- **Índice reconstruible:** `$XDG_DATA_HOME/pocketdeploy/projects.json` solo
+  apunta a los proyectos; se puede reconstruir con `project add`.
+- **Configuración del gateway:** `$XDG_CONFIG_HOME/pocketdeploy/config.json`
+  guarda puerto, host y token.
+- **Modo legado:** `--data-dir <dir>` mantiene el comportamiento de una sola
+  carpeta.
 
-- Node 22, sin framework y sin Docker.
-- Web en HTML/CSS/JS puro.
-- `adb` del Android SDK para el frente USB.
-- `aapt`/`apksigner` cuando estén disponibles para enriquecer metadatos.
-- Dependencias mínimas: generador de QR y poco más.
+## Requisitos
+
+- Node.js 22 o superior.
+- `adb` del Android SDK en `PATH` para comandos de dispositivo.
+- `aapt` y `apksigner` opcionales: si faltan, se usan el nombre del archivo y
+  avisos.
+- Un teléfono Android con depuración USB; MIUI puede pedir confirmación manual.
+
+## Instalación y build
+
+```bash
+npm install
+npm link                 # opcional: deja `pocketdeploy` en PATH
+npm test                 # pruebas unitarias e integración
+npm run docs:audit       # presupuesto y enlaces documentales
+npm run dist             # genera dist/pocketdeploy/ listo para agentes
+```
+
+`npm run dist` copia `bin/`, `src/`, `web/`, dependencias de producción y un
+`AGENTS.md` corto. Se ejecuta desde cualquier carpeta:
+
+```bash
+node /ruta/a/pocketdeploy/dist/pocketdeploy/bin/pocketdeploy.js --version
+```
+
+`dist/` es un artefacto generado y no se versiona.
+
+## Inicio rápido
+
+Dentro de la carpeta del proyecto Android:
+
+```bash
+pocketdeploy project init --id mi-app --name "Mi App" --package com.ejemplo.app
+pocketdeploy add dist/apk-local/MiApp-1.0.0-vc10-arm64-v8a.apk --notes "build"
+pocketdeploy list
+pocketdeploy serve --port 8787
+```
+
+En otra terminal:
+
+```bash
+pocketdeploy devices
+pocketdeploy install --latest --serial <serial> --dry-run
+pocketdeploy install --latest --serial <serial>
+pocketdeploy launch --serial <serial>
+pocketdeploy shot --serial <serial>
+pocketdeploy logs --serial <serial> --lines 200
+pocketdeploy doctor --serial <serial>
+```
+
+`serve` imprime la URL del panel, la página móvil y el token. El servidor exige
+token en rutas de escritura y descarga.
+
+### Proyectos
+
+```bash
+pocketdeploy project init [dir]        # crea .devtools/project.json
+pocketdeploy project add <dir>         # registra un proyecto existente
+pocketdeploy project list              # id, nombre, ruta
+pocketdeploy project show [id]         # manifiesto, paquetes y estado
+pocketdeploy project remove <id>       # quita del índice; no borra datos
+```
+
+El proyecto activo se resuelve así: `--project <id|ruta>`, luego el manifiesto
+más cercano subiendo desde el cwd, luego el único proyecto registrado.
+
+## Comandos
+
+| Comando | Uso |
+| --- | --- |
+| `project` | Gestiona proyectos conectados |
+| `add <apk>` | Registra un APK con metadatos, SHA-256 y notas |
+| `list` | Lista builds; filtra por `--package`, `--abi`, `--channel` |
+| `serve` | Levanta el gateway HTTP, panel web, página móvil y QR |
+| `watch <dir>` | Indexa APK nuevos de una carpeta |
+| `devices` | Lista dispositivos y la app del paquete elegido |
+| `install <id>` / `--latest` | Instala con comprobaciones y `--dry-run` |
+| `launch` | Lanza el último paquete del dispositivo o `--package` |
+| `shot` | Captura PNG de la pantalla |
+| `logs` | Lee `logcat` (`--lines`) |
+| `doctor` | Diagnostica ADB y restricciones de MIUI |
+| `qr <id>` | Muestra URL/QR de descarga |
+| `prune` | Limpia builds inexistentes (`--force`, `--files`) |
+| `token` | Muestra o rota el token del gateway (`--show`, `--rotate`) |
+
+Opciones globales: `--project <id|ruta>`, `--data-dir <dir>` (legado),
+`--json`, `--help`, `--version`.
+
+## Gateway HTTP
+
+Rutas scoped por proyecto:
+
+| Método | Ruta | Uso |
+| --- | --- | --- |
+| `GET` | `/health` | Estado del servicio |
+| `GET` | `/api/config` | Versión, URL LAN y proyectos públicos |
+| `GET` | `/api/projects` | Proyectos con conteo de builds |
+| `GET` | `/api/projects/:id` | Detalle, último paquete y estado |
+| `GET` | `/api/projects/:id/builds` | Lista filtrable de builds |
+| `POST` | `/api/projects/:id/builds` | Registra un APK |
+| `GET` | `/api/projects/:id/builds/:buildId` | Detalle de build |
+| `GET` | `/api/projects/:id/devices` | Dispositivos conectados |
+| `POST` | `/api/projects/:id/devices/:serial/install` | Instala build |
+| `POST` | `/api/projects/:id/devices/:serial/launch` | Lanza app |
+| `GET` | `/api/projects/:id/devices/:serial/screenshot` | Captura PNG |
+| `GET` | `/api/projects/:id/devices/:serial/logcat` | Logs |
+| `POST` | `/api/projects/:id/devices/:serial/doctor` | Diagnóstico |
+| `GET` | `/api/projects/:id/apk/:buildId` | Descarga APK |
+| `GET` | `/api/projects/:id/qr/:buildId.svg` | QR de descarga |
+| `GET` | `/api/projects/:id/latest` | Último build compatible |
+
+Compatibilidad: sin `/api/projects/:id`, `/api/builds`, `/api/devices`,
+`/apk/:id` y `/qr/:id.svg` usan el primer proyecto o `?project=<id>`. La
+autenticación acepta `?t=<token>`, cabecera `Authorization: Bearer <token>` o
+cookie tras abrir el panel.
+
+## Uso por agentes
+
+- El agente puede abrirse en la carpeta del proyecto Android; el CLI encuentra
+  `.devtools/project.json` y no necesita entrar al repo de PocketDeploy.
+- Usa `--json` para salida estable:
+  `{ "ok": true, "data": ... }` o
+  `{ "ok": false, "error": { "code", "message", "detail" } }`.
+- `dist/pocketdeploy/AGENTS.md` resume comandos, endpoints, errores y reglas en
+  pocas líneas.
+- `install --latest` sin `--package` usa el último paquete de ese dispositivo en
+  el proyecto activo; `--package` lo fuerza.
+- No instales en varios dispositivos sin confirmación explícita.
+
+## Seguridad y MIUI
+
+- El servidor es de LAN y exige token; no lo expongas a Internet.
+- Los APK de desarrollo suelen usar la clave debug de Expo; no sirven para
+  publicar y deben conservar la misma firma para actualizar.
+- En MIUI la instalación desatendida no está garantizada. Configura el teléfono
+  una vez y, si hace falta, pulsa el diálogo visible. No hay root ni saltos de
+  permisos.
+- Los logs no imprimen el token.
+
+## Datos y Git
+
+| Dato | Ubicación | ¿Git? |
+| --- | --- | --- |
+| Manifiesto del proyecto | `<proyecto>/.devtools/project.json` | Sí, del proyecto |
+| Builds y último paquete | `<proyecto>/.devtools/local/pocketdeploy/` | No |
+| APK | `<proyecto>/dist/...` | No |
+| Índice de proyectos | `$XDG_DATA_HOME/pocketdeploy/projects.json` | No |
+| Config y token | `$XDG_CONFIG_HOME/pocketdeploy/config.json` | No |
 
 ## Documentación
 
@@ -92,59 +214,21 @@ Proyecto/dist/apk-local/*.apk     ← cualquier app Android
 - [Seguridad](docs/architecture/security.md)
 - [Integración con proyectos](docs/architecture/integration.md)
 - [Diseño de la web](docs/design/overview.md)
-- [Plan de la Fase 1](docs/plans/fase-01-mvp-distribucion.md)
 - [Histórico](docs/legacy/README.md)
-
-## Ejecutar
-
-```bash
-npm install
-npm link                    # deja `pocketdeploy` en PATH (opcional)
-
-pocketdeploy add /ruta/a/MiApp-1.0.0-vc10-arm64-v8a.apk --notes "Prueba"
-pocketdeploy serve          # http://<ip-lan>:8787
-pocketdeploy devices
-pocketdeploy install --latest --serial <serial>
-```
-
-`serve` imprime la URL del panel, la página móvil y el token. `data/` guarda la
-configuración y el registro, y no se versiona. Sin `npm link`, usa
-`node bin/pocketdeploy.js <comando>`.
-
-Comandos útiles:
-
-```bash
-pocketdeploy doctor --serial <serial> --build <id>
-pocketdeploy install <id> --serial <serial> --dry-run
-pocketdeploy shot --serial <serial>
-pocketdeploy logs --serial <serial> --lines 200
-pocketdeploy qr <id> --out qr.svg
-```
 
 ## Verificación
 
 ```bash
-npm run docs:audit
 npm test
+npm run docs:audit
+npm run dist
+node dist/pocketdeploy/bin/pocketdeploy.js --version
 ```
 
-El smoke test real se define en la
-[Fase 1](docs/plans/fase-01-mvp-distribucion.md).
+## Relación con otros proyectos
 
-## Seguridad y MIUI
-
-- El servidor es solo para LAN y exige token en las rutas de escritura y
-  descarga. No lo expongas a Internet.
-- Los APK de desarrollo suelen estar firmados con la clave debug de Expo. No
-  sirven para publicar y deben conservar la misma firma para actualizar.
-- En MIUI, la instalación desatendida no está garantizada. El camino fiable es
-  configurar el teléfono una vez y, si hace falta, pulsar el diálogo. En el
-  teléfono personal, un toque manual tras el QR es el comportamiento esperado.
-
-## Relación con los proyectos
-
-PocketDeploy es un proyecto independiente y agnóstico. Cualquier app Android
-puede publicar sus builds y probarlos en el teléfono; PocketTool es el primer
-consumidor, no un requisito. La integración es por archivos, CLI y HTTP: un flag
-`apk-local --publish`, un watcher sobre `dist/apk-local` o una llamada a la API.
-El gestor no importa código de la app ni asume su paquete.
+PocketDeploy es independiente. Cualquier app Android puede publicar sus builds;
+PocketTool es el primer consumidor, no un requisito. La integración es por
+archivos, CLI y HTTP, sin importar código de la app ni asumir su paquete.
+BoardLab usa el mismo manifiesto `.devtools/project.json` para compartir el
+contexto del proyecto sin acoplar ambos gateways.

@@ -111,6 +111,16 @@ select {
   flex-wrap: wrap;
 }
 
+.project-select {
+  background: var(--pd-panel-muted);
+  color: var(--pd-text);
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-radius-sm);
+  padding: 7px 10px;
+  font-size: 0.84rem;
+  max-width: 16rem;
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);

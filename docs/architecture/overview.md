@@ -50,9 +50,12 @@ Convive con varios proyectos y paquetes a la vez; no asume una app concreta.
 
 ## Flujo
 
-1. El proyecto compila y deja un APK en `dist/apk-local/`.
-2. `pocketdeploy add` o el watcher lo indexa y calcula metadatos.
-3. El servidor lo publica en `http://<ip-lan>:8787`.
+1. El proyecto declara `.devtools/project.json` y compila un APK en
+   `dist/apk-local/`.
+2. `pocketdeploy add` o el watcher lo indexa en el estado del proyecto
+   (`.devtools/local/pocketdeploy/`).
+3. El gateway (`serve`) agrupa todos los proyectos registrados y publica cada
+   build en `http://<ip-lan>:8787/api/projects/:id/...`.
 4. **Frente USB:** la CLI detecta el dispositivo, comprueba compatibilidad e
    instala con `adb`; luego puede lanzar, capturar o leer logs.
 5. **Frente QR:** el teléfono personal escanea el QR, descarga el APK por Wi-Fi
@@ -66,6 +69,9 @@ pocketdeploy/
 ├─ src/
 │  ├─ cli.js
 │  ├─ server.js
+│  ├─ project.js      # manifiesto .devtools/project.json
+│  ├─ projects.js     # índice XDG de proyectos
+│  ├─ state.js        # builds/estado local por proyecto
 │  ├─ registry.js
 │  ├─ apk.js
 │  ├─ adb.js          # incluye doctor y auto-aceptado de MIUI
@@ -75,9 +81,13 @@ pocketdeploy/
 │  ├─ net.js
 │  └─ util.js
 ├─ web/
-├─ test/
-└─ data/              # gitignored
+├─ scripts/build-dist.js
+└─ test/
 ```
+
+Los datos de proyectos reales no viven aquí: cada proyecto guarda su manifiesto
+y su estado local. `npm run dist` genera `dist/pocketdeploy/` (ignorado por
+Git) con `AGENTS.md` para agentes.
 
 La estructura ya está implementada para la Fase 1. Los cambios estructurales se
 reflejan aquí.

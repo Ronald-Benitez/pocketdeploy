@@ -19,6 +19,7 @@ El estado vigente, la fase activa y el histórico viven en
 | --- | --- | --- |
 | Nueva funcionalidad o cambio grande | `docs/README.md` | `/nueva-funcionalidad` |
 | Arquitectura, límites y decisiones | `docs/architecture/overview.md` | `pocketdeploy-core` |
+| Gateway multi-proyecto y datos por proyecto | `docs/architecture/overview.md`, `docs/architecture/integration.md` | `pocketdeploy-core` |
 | CLI y API HTTP | `docs/architecture/cli.md`, `docs/architecture/server.md` | `pocketdeploy-core` |
 | Metadatos, versionCode, firma y ABI | `docs/architecture/apk.md` | `pocketdeploy-core` |
 | ADB, dispositivos y MIUI | `docs/architecture/devices.md` | `pocketdeploy-adb` |
@@ -41,6 +42,13 @@ El estado vigente, la fase activa y el histórico viven en
 - **Multi-proyecto:** no asumas un paquete, una app ni una carpeta. Todo se
   identifica por `package` y se filtra por `serial`; el registro convive con
   varios proyectos y cada dispositivo recuerda su último paquete.
+- **Datos en el proyecto:** el manifiesto `.devtools/project.json` se versiona
+  en el proyecto; builds y último paquete viven en `.devtools/local/pocketdeploy/`
+  (fuera de Git). El índice XDG es reconstruible. Nunca guardes datos de
+  proyectos reales en `data/` del repo de PocketDeploy.
+- **Gateway y dist:** `pocketdeploy serve` sirve todos los proyectos
+  registrados; `npm run dist` genera `dist/pocketdeploy/` con un `AGENTS.md`
+  corto para agentes. `--data-dir` es solo compatibilidad legada.
 - **APK:** la metadata se lee del APK (`aapt`) y se verifica con SHA-256. El
   nombre del archivo es una pista, no la fuente de verdad.
 - **Actualizaciones:** avisa si el `versionCode` no sube o si cambia la firma.

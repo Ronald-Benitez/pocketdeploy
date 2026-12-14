@@ -9,37 +9,36 @@ Registro · Errores · Concurrencia · Límites.
 
 ## Ciclo de vida
 
-1. `pocketdeploy serve` carga `data/config.json` y `data/builds.json`.
+1. `pocketdeploy serve` carga `$XDG_CONFIG_HOME/pocketdeploy/config.json` y los
+   proyectos registrados (cada uno con su estado en
+   `.devtools/local/pocketdeploy/`).
 2. Escucha en `--host`/`--port`; por defecto `0.0.0.0:8787`.
 3. Detecta la IP de LAN y la muestra junto al QR de acceso.
-4. Sirve la web, la API y las descargas.
+4. Sirve la web, la API y las descargas con rutas por proyecto.
 5. `Ctrl+C` cierra sin corromper el registro: las escrituras son atómicas.
 
 ## Configuración
 
-`data/config.json` (no versionado):
+`$XDG_CONFIG_HOME/pocketdeploy/config.json` (no versionado):
 
 ```json
 {
   "port": 8787,
   "host": "0.0.0.0",
   "token": "<aleatorio>",
-  "defaultChannel": "dev",
-  "lastPackage": "com.ejemplo.app",
-  "lastPackages": {
-    "<serial>": "com.ejemplo.app"
-  }
+  "defaultChannel": "dev"
 }
 ```
 
 - El token se genera en el primer arranque.
-- `lastPackages` guarda el último paquete instalado por dispositivo para que
-  varios proyectos convivan sin ambigüedad; `lastPackage` es solo el fallback
-  global.
+- Cada proyecto guarda `lastPackages[serial]` y `lastPackage` en su
+  `state.json` local; el gateway no mezcla estado entre proyectos.
 - `pocketdeploy serve --port 9000` no reescribe la configuración; solo aplica a
   esa ejecución.
 - La rotación de token es explícita: `pocketdeploy token --rotate`.
 - No se guardan rutas absolutas de APK en la configuración.
+- `--data-dir <dir>` mantiene el modo legado con `config.json` y `builds.json`
+  en esa carpeta.
 
 ## Endpoints
 
@@ -48,25 +47,35 @@ Registro · Errores · Concurrencia · Límites.
 | `GET` | `/` | Panel de escritorio |
 | `GET` | `/m` | Página móvil de descargas |
 | `GET` | `/api/config` | Configuración pública (sin token) |
-| `GET` | `/api/builds` | Listado filtrable |
-| `POST` | `/api/builds` | Registrar build (token) |
-| `GET` | `/api/builds/:id` | Detalle |
-| `GET` | `/apk/:id` | Descarga del APK |
-| `GET` | `/qr/:id.svg` | QR del build |
-| `GET` | `/latest` | Última build compatible |
-| `GET` | `/api/devices` | Dispositivos conectados |
-| `POST` | `/api/devices/:serial/install` | Instalar build |
-| `POST` | `/api/devices/:serial/launch` | Lanzar app |
-| `GET` | `/api/devices/:serial/screenshot` | PNG |
-| `GET` | `/api/devices/:serial/logcat` | Logs |
-| `POST` | `/api/devices/:serial/doctor` | Diagnóstico |
-| `GET` | `/health` | Estado del servidor |
+Rutas scoped por proyecto (recomendadas):
+
+| Método | Ruta | Uso |
+| --- | --- | --- |
+| `GET` | `/api/projects` | Proyectos registrados |
+| `GET` | `/api/projects/:id` | Detalle y estado del proyecto |
+| `GET` | `/api/projects/:id/builds` | Listado filtrable |
+| `POST` | `/api/projects/:id/builds` | Registrar build (token) |
+| `GET` | `/api/projects/:id/builds/:buildId` | Detalle |
+| `GET` | `/api/projects/:id/apk/:buildId` | Descarga del APK |
+| `GET` | `/api/projects/:id/qr/:buildId.svg` | QR del build |
+| `GET` | `/api/projects/:id/latest` | Última build compatible |
+| `GET` | `/api/projects/:id/devices` | Dispositivos conectados |
+| `POST` | `/api/projects/:id/devices/:serial/install` | Instalar build |
+| `POST` | `/api/projects/:id/devices/:serial/launch` | Lanzar app |
+| `GET` | `/api/projects/:id/devices/:serial/screenshot` | PNG |
+| `GET` | `/api/projects/:id/devices/:serial/logcat` | Logs |
+| `POST` | `/api/projects/:id/devices/:serial/doctor` | Diagnóstico |
+
+Rutas de compatibilidad (usan `?project=` o el primer proyecto):
+`/`, `/m`, `/api/config`, `/api/builds`, `/api/builds/:id`, `/apk/:id`,
+`/qr/:id.svg`, `/latest`, `/api/devices`, `/api/devices/:serial/*`.
 
 Filtros de `/api/builds` y `/latest`: `package`, `abi`, `channel`, `limit`.
 `/api/devices` acepta `?package=`; sin él usa el último paquete de cada
-dispositivo (`lastPackages[serial]`) y, como fallback, el último build global.
+dispositivo (`lastPackages[serial]`) y, como fallback, el último del proyecto.
 `install` sin `buildId` y `launch` sin `package` usan el mismo criterio por
-dispositivo.
+dispositivo. `POST /api/builds` sin proyecto usa el primer proyecto o
+`?project=`/`body.project`.
 
 ## Autenticación
 
@@ -80,7 +89,11 @@ dispositivo.
 
 ## Registro
 
-`data/builds.json` es un objeto con `schema`, `updatedAt` y `builds`. Cada build:
+El registro de cada proyecto vive en
+`<proyecto>/.devtools/local/pocketdeploy/builds.json` (fuera de Git). Es un
+objeto con `schema`, `updatedAt` y `builds`. El último paquete instalado por
+dispositivo vive en `state.json` del mismo directorio. `data/builds.json` solo
+se usa en modo legado `--data-dir`. Cada build:
 
 ```json
 {

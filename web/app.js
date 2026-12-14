@@ -1,6 +1,8 @@
 const state = {
   builds: [],
   devices: [],
+  projects: [],
+  projectId: null,
   deviceError: null,
   selectedSerial: null,
   config: null,
@@ -8,6 +10,7 @@ const state = {
 
 const elements = {
   serverUrl: document.getElementById('server-url'),
+  projectSelect: document.getElementById('project-select'),
   builds: document.getElementById('builds'),
   buildsCount: document.getElementById('builds-count'),
   devices: document.getElementById('devices'),
@@ -19,6 +22,9 @@ const elements = {
   modalClose: document.getElementById('modal-close'),
   toast: document.getElementById('toast'),
 };
+
+const projectQuery = (prefix = '?') =>
+  state.projectId ? `${prefix}project=${encodeURIComponent(state.projectId)}` : '';
 
 const escapeHtml = (value) =>
   String(value ?? '')
@@ -178,7 +184,7 @@ const renderBuilds = () => {
             disabled: !device,
             title: installTitle,
           })}
-          <a class="button secondary" href="/apk/${encodeURIComponent(build.id)}">Descargar</a>
+          <a class="button secondary" href="/apk/${encodeURIComponent(build.id)}${projectQuery()}">Descargar</a>
           ${button('QR', 'qr', { variant: 'ghost' })}
         </div>
       </article>`;
@@ -262,7 +268,7 @@ const installBuild = async (build) => {
   try {
     const payload = await api(`/api/devices/${encodeURIComponent(device.serial)}/install`, {
       method: 'POST',
-      body: JSON.stringify({ buildId: build.id }),
+      body: JSON.stringify({ buildId: build.id, project: state.projectId }),
     });
     closeModal();
     toast(payload.data?.install?.ok ? 'Instalado.' : 'La instalación terminó.');
@@ -293,7 +299,7 @@ const runDoctor = async (serial) => {
   try {
     const payload = await api(`/api/devices/${encodeURIComponent(serial)}/doctor`, {
       method: 'POST',
-      body: JSON.stringify({}),
+      body: JSON.stringify({ project: state.projectId }),
     });
     openModal(
       `Doctor · ${serial}`,
@@ -321,7 +327,7 @@ const runLaunch = async (serial) => {
   try {
     await api(`/api/devices/${encodeURIComponent(serial)}/launch`, {
       method: 'POST',
-      body: JSON.stringify({}),
+      body: JSON.stringify({ project: state.projectId }),
     });
     toast('App lanzada.');
   } catch (error) {
@@ -331,7 +337,7 @@ const runLaunch = async (serial) => {
 
 const loadDevices = async () => {
   try {
-    const payload = await api('/api/devices');
+    const payload = await api(`/api/devices${projectQuery()}`);
     state.devices = payload.data || [];
     state.deviceError = null;
   } catch (error) {
@@ -345,15 +351,37 @@ const loadDevices = async () => {
   }
 };
 
+const renderProjects = () => {
+  if (!elements.projectSelect) return;
+  elements.projectSelect.innerHTML = state.projects
+    .map(
+      (project) =>
+        `<option value="${escapeHtml(project.id)}"${
+          project.id === state.projectId ? ' selected' : ''
+        }>${escapeHtml(project.name || project.id)}</option>`
+    )
+    .join('');
+  elements.projectSelect.hidden = state.projects.length === 0;
+};
+
 const load = async () => {
   try {
-    const [config, builds] = await Promise.all([
+    const [config, projectsPayload] = await Promise.all([
       api('/api/config'),
-      api('/api/builds'),
+      api('/api/projects'),
     ]);
     state.config = config;
+    state.projects = projectsPayload.data || [];
+    if (!state.projects.some((project) => project.id === state.projectId)) {
+      state.projectId = state.projects[0]?.id || null;
+    }
+    renderProjects();
+
+    const [builds] = await Promise.all([
+      api(`/api/builds${projectQuery()}`),
+    ]);
     state.builds = builds.data || [];
-    elements.serverUrl.textContent = `${config.lanUrl} · v${config.version}`;
+    elements.serverUrl.textContent = `${config.lanUrl} · v${config.version} · ${state.projects.length} proyecto(s)`;
     await loadDevices();
     renderBuilds();
     renderDevices();
@@ -404,6 +432,11 @@ elements.devices.addEventListener('click', (event) => {
 });
 
 elements.refresh.addEventListener('click', load);
+elements.projectSelect?.addEventListener('change', (event) => {
+  state.projectId = event.target.value || null;
+  state.selectedSerial = null;
+  load();
+});
 elements.modalClose.addEventListener('click', closeModal);
 elements.modal.addEventListener('click', (event) => {
   if (event.target === elements.modal) closeModal();

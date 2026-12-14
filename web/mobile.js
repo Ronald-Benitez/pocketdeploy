@@ -84,7 +84,9 @@ const render = (builds) => {
         </div>
         ${build.notes ? `<p class="hint">${escapeHtml(build.notes)}</p>` : ''}
         <div class="build-actions">
-          <a class="button" href="/apk/${encodeURIComponent(build.id)}">Descargar APK</a>
+          <a class="button" href="/apk/${encodeURIComponent(build.id)}${
+            build.projectId ? `?project=${encodeURIComponent(build.projectId)}` : ''
+          }">Descargar APK</a>
         </div>
       </article>`;
     })

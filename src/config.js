@@ -12,6 +12,18 @@ const PACKAGE = require(path.join(ROOT, 'package.json'));
 const resolveDataDir = (explicit) =>
   path.resolve(explicit || process.env.POCKETDEPLOY_DATA || path.join(ROOT, 'data'));
 
+const configHome = () =>
+  path.resolve(
+    process.env.XDG_CONFIG_HOME || path.join(require('node:os').homedir(), '.config')
+  );
+
+const resolveConfigDir = (explicit) =>
+  path.resolve(
+    explicit ||
+      process.env.POCKETDEPLOY_CONFIG ||
+      path.join(configHome(), 'pocketdeploy')
+  );
+
 const configFile = (dataDir) => path.join(dataDir, 'config.json');
 const registryFile = (dataDir) => path.join(dataDir, 'builds.json');
 const apkStoreDir = (dataDir) => path.join(dataDir, 'apks');
@@ -69,6 +81,8 @@ module.exports = {
   ROOT,
   VERSION: PACKAGE.version,
   resolveDataDir,
+  resolveConfigDir,
+  configHome,
   configFile,
   registryFile,
   apkStoreDir,

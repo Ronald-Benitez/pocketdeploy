@@ -219,16 +219,6 @@ const pruneBuilds = (dataDir, options = {}) => {
   };
 };
 
-const updateConfigAfterInstall = (dataDir, config, serial, packageName) => {
-  config.lastSerial = serial;
-  config.lastPackage = packageName;
-  config.lastPackages = {
-    ...(config.lastPackages || {}),
-    [serial]: packageName,
-  };
-  require('./config').saveConfig(dataDir, config);
-};
-
 module.exports = {
   loadRegistry,
   saveRegistry,
@@ -237,5 +227,4 @@ module.exports = {
   findBuild,
   latestBuild,
   pruneBuilds,
-  updateConfigAfterInstall,
 };

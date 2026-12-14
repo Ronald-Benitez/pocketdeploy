@@ -11,6 +11,9 @@ const {
 } = require('./util');
 const configModule = require('./config');
 const registry = require('./registry');
+const state = require('./state');
+const project = require('./project');
+const projects = require('./projects');
 const { analyzeApk } = require('./apk');
 const adb = require('./adb');
 const net = require('./net');
@@ -20,6 +23,7 @@ const { checkInstall, blockingChecks } = require('./install');
 const parseGlobal = (argv) => {
   const rest = [];
   let dataDir = null;
+  let projectRef = null;
   let json = false;
   let help = false;
 
@@ -34,6 +38,15 @@ const parseGlobal = (argv) => {
       dataDir = arg.slice('--data-dir='.length);
       continue;
     }
+    if (arg === '--project') {
+      projectRef = argv[index + 1];
+      index += 1;
+      continue;
+    }
+    if (arg.startsWith('--project=')) {
+      projectRef = arg.slice('--project='.length);
+      continue;
+    }
     if (arg === '--json') {
       json = true;
       continue;
@@ -45,7 +58,7 @@ const parseGlobal = (argv) => {
     rest.push(arg);
   }
 
-  return { rest, dataDir, json, help };
+  return { rest, dataDir, projectRef, json, help };
 };
 
 const parse = (args, spec = {}) => {
@@ -189,6 +202,7 @@ Uso:
   pocketdeploy <comando> [opciones]
 
 Comandos:
+  project          Gestiona proyectos conectados
   add <apk>        Registra un APK
   list             Lista builds
   serve            Levanta la web y la API
@@ -203,13 +217,22 @@ Comandos:
   prune            Limpia entradas de builds inexistentes
   token            Muestra o rota el token
 
+Proyecto:
+  project init [dir]        Crea .devtools/project.json
+  project add <dir>         Registra un proyecto
+  project list              Lista proyectos registrados
+  project show [id]         Muestra el proyecto activo
+  project remove <id>       Quita un proyecto del índice (no borra datos)
+
 Globales:
-  --data-dir <dir> Carpeta de datos (por defecto ./data)
-  --json           Salida JSON estable
-  --help, -h       Esta ayuda
-  --version        Versión
+  --project <id|ruta>  Proyecto explícito
+  --data-dir <dir>     Modo legado de una sola carpeta
+  --json               Salida JSON estable
+  --help, -h           Esta ayuda
+  --version            Versión
 
 Ejemplos:
+  pocketdeploy project init
   pocketdeploy add dist/apk-local/MiApp-1.0.0-vc10-arm64-v8a.apk --notes "Prueba"
   pocketdeploy serve --port 8787
   pocketdeploy install --latest --serial e6194ac1
@@ -223,7 +246,7 @@ const cmdAdd = (args, ctx) => {
   });
   const apkPath = positional[0];
   if (!apkPath) throw new PocketDeployError('USAGE', 'Falta la ruta del APK.');
-  const config = configModule.loadConfig(ctx.dataDir);
+  const config = configModule.loadConfig(ctx.configDir);
   const metadata = analyzeApk(apkPath, { package: options.package });
   const result = registry.addBuild(ctx.dataDir, metadata, {
     notes: options.notes,
@@ -252,7 +275,7 @@ const cmdList = (args, ctx) => {
 
 const cmdServe = async (args, ctx) => {
   const { options } = parse(args, { values: ['port', 'host'] });
-  const config = configModule.loadConfig(ctx.dataDir);
+  const config = configModule.loadConfig(ctx.configDir);
   if (options.port) {
     const port = Number(options.port);
     if (!Number.isInteger(port) || port <= 0 || port > 65535) {
@@ -262,7 +285,12 @@ const cmdServe = async (args, ctx) => {
   }
   if (options.host) config.host = options.host;
 
-  const { server, publicBase } = startServer({ dataDir: ctx.dataDir, config });
+  const targets = ctx.serverProjects || (ctx.project ? [ctx.project] : []);
+  const { server, publicBase } = startServer(
+    ctx.legacy
+      ? { dataDir: ctx.dataDir, config }
+      : { projects: targets, config }
+  );
 
   await new Promise((resolve, reject) => {
     server.once('error', (error) => {
@@ -285,16 +313,23 @@ const cmdServe = async (args, ctx) => {
   const panel = net.withToken(`${base}/`, config.token);
   const mobile = net.withToken(`${base}/m`, config.token);
 
+  const served = ctx.legacy
+    ? [{ id: 'default', name: 'PocketDeploy' }]
+    : targets.map((entry) => ({ id: entry.id, name: entry.name, root: entry.root }));
+
   if (ctx.json) {
     printJson({
       ok: true,
-      data: { url: base, panel, mobile, token: config.token },
+      data: { url: base, panel, mobile, token: config.token, projects: served },
     });
   } else {
     print(`PocketDeploy ${configModule.VERSION}`);
     print(`Panel:  ${panel}`);
     print(`Móvil:  ${mobile}`);
     print(`Token:  ${config.token}`);
+    if (served.length > 0) {
+      print(`Proyectos: ${served.map((entry) => `${entry.id} (${entry.name})`).join(', ')}`);
+    }
     print('Ctrl+C para detener.');
   }
 
@@ -318,7 +353,7 @@ const cmdWatch = async (args, ctx) => {
     });
   }
 
-  const config = configModule.loadConfig(ctx.dataDir);
+  const config = configModule.loadConfig(ctx.configDir);
   const channel = options.channel || config.defaultChannel;
   const seen = new Set();
 
@@ -365,14 +400,16 @@ const cmdWatch = async (args, ctx) => {
 
 const cmdDevices = (args, ctx) => {
   const { options } = parse(args, { values: ['package'] });
-  const config = configModule.loadConfig(ctx.dataDir);
+  const projectState = state.load(ctx.dataDir);
   const globalFallback =
-    config.lastPackage || registry.latestBuild(ctx.dataDir, {})?.package || null;
+    projectState.lastPackage || registry.latestBuild(ctx.dataDir, {})?.package || null;
   const devices = adb.listDevices().map((device) => {
     if (device.state !== 'device') return device;
     try {
       const packageName =
-        options.package || config.lastPackages?.[device.serial] || globalFallback;
+        options.package ||
+        projectState.lastPackages?.[device.serial] ||
+        globalFallback;
       const info = adb.getDeviceInfo(device.serial, packageName);
       return {
         serial: info.serial,
@@ -401,10 +438,10 @@ const cmdInstall = async (args, ctx) => {
   }
 
   const device = adb.requireDevice(options.serial);
-  const config = configModule.loadConfig(ctx.dataDir);
+  const config = configModule.loadConfig(ctx.configDir);
   const latestPackage =
     options.latest && !options.package
-      ? config.lastPackages?.[device.serial] || config.lastPackage || undefined
+      ? state.packageFor(ctx.dataDir, device.serial) || undefined
       : undefined;
   const build = registry.findBuild(ctx.dataDir, {
     id: positional[0],
@@ -443,12 +480,7 @@ const cmdInstall = async (args, ctx) => {
   });
 
   if (result.ok) {
-    registry.updateConfigAfterInstall(
-      ctx.dataDir,
-      configModule.loadConfig(ctx.dataDir),
-      device.serial,
-      build.package
-    );
+    state.recordInstall(ctx.dataDir, device.serial, build.package);
   }
 
   if (ctx.json) {
@@ -478,12 +510,10 @@ const cmdInstall = async (args, ctx) => {
 
 const cmdLaunch = (args, ctx) => {
   const { options } = parse(args, { values: ['serial', 'package'] });
-  const config = configModule.loadConfig(ctx.dataDir);
   const device = adb.requireDevice(options.serial);
   let packageName =
     options.package ||
-    config.lastPackages?.[device.serial] ||
-    config.lastPackage;
+    state.packageFor(ctx.dataDir, device.serial);
   if (!packageName) {
     const latest = registry.latestBuild(ctx.dataDir, {});
     packageName = latest?.package || null;
@@ -539,9 +569,10 @@ const cmdDoctor = (args, ctx) => {
 const cmdQr = async (args, ctx) => {
   const { options, positional } = parse(args, { values: ['out'] });
   const build = registry.findBuild(ctx.dataDir, { id: positional[0] });
-  const config = configModule.loadConfig(ctx.dataDir);
+  const config = configModule.loadConfig(ctx.configDir);
+  const query = ctx.project ? `&project=${encodeURIComponent(ctx.project.id)}` : '';
   const url = net.withToken(
-    `${net.baseUrl({ host: config.host, port: config.port })}/apk/${build.id}`,
+    `${net.baseUrl({ host: config.host, port: config.port })}/apk/${build.id}${query}`,
     config.token
   );
   let svgFile = null;
@@ -577,13 +608,248 @@ const cmdPrune = (args, ctx) => {
 
 const cmdToken = (args, ctx) => {
   const { options } = parse(args, { booleans: ['show', 'rotate'] });
-  const config = configModule.loadConfig(ctx.dataDir);
+  const config = configModule.loadConfig(ctx.configDir);
   if (options.rotate) {
-    const token = configModule.rotateToken(ctx.dataDir);
+    const token = configModule.rotateToken(ctx.configDir);
     emit(ctx.json, { token, rotated: true }, () => print(`Token rotado: ${token}`));
     return;
   }
   emit(ctx.json, { token: config.token, rotated: false }, () => print(config.token));
+};
+
+const printProject = (entry) => {
+  print(`${entry.name} · ${entry.id}`);
+  print(`  root:      ${entry.root}`);
+  print(`  estado:    ${entry.stateDir}`);
+  const packages = entry.manifest?.builds?.packages || [];
+  if (packages.length > 0) {
+    print(`  paquetes:  ${packages.map((pkg) => pkg.package).join(', ')}`);
+  }
+  const dirs = entry.manifest?.builds?.dirs || [];
+  if (dirs.length > 0) print(`  builds:    ${dirs.join(', ')}`);
+  if (entry.manifest?.design?.workspace) {
+    print(`  diseño:    ${entry.manifest.design.workspace}`);
+  }
+};
+
+const cmdProject = (args, ctx) => {
+  const subcommand = args[0] || 'show';
+  const rest = args.slice(1);
+
+  if (subcommand === 'init') {
+    const { options, positional } = parse(rest, {
+      values: ['id', 'name', 'package', 'build-dir', 'workspace'],
+    });
+    const root = path.resolve(positional[0] || process.cwd());
+    const packages = options.package
+      ? options.package.split(',').map((entry) => entry.trim()).filter(Boolean)
+      : undefined;
+    const manifest = project.initManifest(root, {
+      id: options.id,
+      name: options.name,
+      packages,
+      dirs: options['build-dir'] ? [options['build-dir']] : undefined,
+      workspace: options.workspace,
+    });
+    const info = project.projectInfo(root);
+    project.ensureStateDir(root);
+    projects.register(root);
+    emit(ctx.json, { project: info, manifest }, () => {
+      print(`Proyecto inicializado: ${info.name} (${info.id})`);
+      print(`Manifiesto: ${project.manifestPath(root)}`);
+      print(`Estado:     ${info.stateDir}`);
+    });
+    return;
+  }
+
+  if (subcommand === 'add') {
+    const { positional } = parse(rest, {});
+    const root = path.resolve(positional[0] || process.cwd());
+    const info = projects.register(root);
+    project.ensureStateDir(root);
+    emit(ctx.json, info, () => {
+      print(`Proyecto registrado: ${info.name} (${info.id})`);
+      printProject(info);
+    });
+    return;
+  }
+
+  if (subcommand === 'list') {
+    parse(rest, {});
+    const list = projects.list();
+    emit(ctx.json, list, () => {
+      if (list.length === 0) {
+        print('No hay proyectos registrados. Usa "pocketdeploy project init".');
+        return;
+      }
+      for (const entry of list) {
+        print(`${entry.id.padEnd(20)} ${entry.name}  ${entry.root}`);
+      }
+    });
+    return;
+  }
+
+  if (subcommand === 'show') {
+    const { positional } = parse(rest, {});
+    const entry = positional[0]
+      ? projects.find(positional[0])
+      : ctx.project || projects.defaultProject();
+    if (!entry) {
+      throw new PocketDeployError(
+        'PROJECT_REQUIRED',
+        'No hay proyecto activo. Ejecuta "pocketdeploy project init" o pasa --project.'
+      );
+    }
+    emit(ctx.json, entry, () => printProject(entry));
+    return;
+  }
+
+  if (subcommand === 'remove') {
+    const { positional } = parse(rest, {});
+    if (!positional[0]) throw new PocketDeployError('USAGE', 'Falta el id del proyecto.');
+    projects.remove(positional[0]);
+    emit(ctx.json, { removed: positional[0] }, () => {
+      print(`Proyecto ${positional[0]} quitado del índice. Los datos no se borraron.`);
+    });
+    return;
+  }
+
+  throw new PocketDeployError('USAGE', `Subcomando de project desconocido: ${subcommand}`);
+};
+
+const resolveSingleProject = (global) => {
+  if (global.projectRef) {
+    const found = projects.find(global.projectRef);
+    if (!found) {
+      throw new PocketDeployError(
+        'PROJECT_NOT_FOUND',
+        `No se encontró el proyecto "${global.projectRef}".`,
+        { detail: 'Ejecuta "pocketdeploy project list".' }
+      );
+    }
+    return found;
+  }
+
+  const cwdRoot = project.findProjectRoot(process.cwd());
+  if (cwdRoot) {
+    const info = project.projectInfo(cwdRoot);
+    try {
+      projects.register(cwdRoot);
+    } catch {
+      // El proyecto sigue siendo usable aunque el índice no se pueda escribir.
+    }
+    return info;
+  }
+
+  const registered = projects.list();
+  if (registered.length === 1) return registered[0];
+  return null;
+};
+
+const buildContext = (global, command) => {
+  const legacy = Boolean(global.dataDir);
+  const configDir = legacy
+    ? configModule.resolveDataDir(global.dataDir)
+    : configModule.resolveConfigDir();
+
+  if (legacy) {
+    return {
+      dataDir: configModule.resolveDataDir(global.dataDir),
+      configDir,
+      legacy: true,
+      project: null,
+      serverProjects: null,
+      json: global.json,
+    };
+  }
+
+  const cwdRoot = project.findProjectRoot(process.cwd());
+  const legacyCwd = path.join(process.cwd(), 'data');
+  const hasLegacyCwd =
+    !global.projectRef &&
+    !cwdRoot &&
+    (fs.existsSync(path.join(legacyCwd, 'builds.json')) ||
+      fs.existsSync(path.join(legacyCwd, 'config.json')));
+  if (hasLegacyCwd) {
+    return {
+      dataDir: configModule.resolveDataDir(legacyCwd),
+      configDir: configModule.resolveDataDir(legacyCwd),
+      legacy: true,
+      project: null,
+      serverProjects: null,
+      json: global.json,
+    };
+  }
+
+  if (command === 'project') {
+    return {
+      dataDir: process.cwd(),
+      configDir,
+      legacy: false,
+      project: null,
+      serverProjects: null,
+      json: global.json,
+    };
+  }
+
+  if (command === 'serve') {
+    let targets = projects.list();
+    if (global.projectRef) {
+      const found = projects.find(global.projectRef);
+      if (!found) {
+        throw new PocketDeployError(
+          'PROJECT_NOT_FOUND',
+          `No se encontró el proyecto "${global.projectRef}".`
+        );
+      }
+      targets = [found];
+    } else {
+      const cwdRoot = project.findProjectRoot(process.cwd());
+      if (cwdRoot) {
+        const info = project.projectInfo(cwdRoot);
+        projects.register(cwdRoot);
+        if (!targets.some((entry) => entry.id === info.id)) targets.push(info);
+      }
+    }
+    if (targets.length === 0) {
+      throw new PocketDeployError(
+        'PROJECT_REQUIRED',
+        'No hay proyectos para servir.',
+        { detail: 'Ejecuta "pocketdeploy project init" en el proyecto que quieras conectar.' }
+      );
+    }
+    const first = targets[0];
+    for (const entry of targets) project.ensureStateDir(entry.root);
+    return {
+      dataDir: first.stateDir,
+      configDir,
+      legacy: false,
+      project: first,
+      serverProjects: targets,
+      json: global.json,
+    };
+  }
+
+  const active = resolveSingleProject(global);
+  if (!active) {
+    throw new PocketDeployError(
+      'PROJECT_REQUIRED',
+      'No hay proyecto activo.',
+      {
+        detail:
+          'Ejecuta "pocketdeploy project init" en la carpeta del proyecto o pasa --project <id|ruta>.',
+      }
+    );
+  }
+  project.ensureStateDir(active.root);
+  return {
+    dataDir: active.stateDir,
+    configDir,
+    legacy: false,
+    project: active,
+    serverProjects: [active],
+    json: global.json,
+  };
 };
 
 const main = async (argv = process.argv.slice(2)) => {
@@ -600,13 +866,12 @@ const main = async (argv = process.argv.slice(2)) => {
     return;
   }
 
-  const ctx = {
-    dataDir: configModule.resolveDataDir(global.dataDir),
-    json: global.json,
-  };
-
   try {
+    const ctx = buildContext(global, command);
     switch (command) {
+      case 'project':
+        cmdProject(global.rest, ctx);
+        break;
       case 'add':
         cmdAdd(global.rest, ctx);
         break;

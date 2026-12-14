@@ -7,20 +7,23 @@ const os = require('node:os');
 const path = require('node:path');
 
 const registry = require('../src/registry');
+const state = require('../src/state');
 const adb = require('../src/adb');
 const { startServer } = require('../src/server');
 
 test('servidor: resuelve el paquete por dispositivo en multi-proyecto', async () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketdeploy-server-'));
+  const dataA = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketdeploy-a-'));
+  const dataB = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketdeploy-b-'));
+  state.recordInstall(dataA, 'device-a', 'com.uno');
+  state.recordInstall(dataB, 'device-b', 'com.dos');
+  const apk = path.join(dataA, 'Demo-1.0.0-vc1-arm64-v8a.apk');
+  fs.writeFileSync(apk, 'apk-demo');
   const config = {
     schema: 1,
     port: 0,
     host: '127.0.0.1',
     token: 'test-token',
     defaultChannel: 'dev',
-    lastPackage: 'com.global',
-    lastSerial: 'device-a',
-    lastPackages: { 'device-a': 'com.uno', 'device-b': 'com.dos' },
   };
 
   const originalListDevices = adb.listDevices;
@@ -41,7 +44,14 @@ test('servidor: resuelve el paquete por dispositivo en multi-proyecto', async ()
     return { ok: true };
   };
 
-  const { server } = startServer({ dataDir, config, logger: { log() {} } });
+  const { server } = startServer({
+    projects: [
+      { id: 'uno', name: 'Uno', root: dataA, stateDir: dataA },
+      { id: 'dos', name: 'Dos', root: dataB, stateDir: dataB },
+    ],
+    config,
+    logger: { log() {} },
+  });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
@@ -49,18 +59,56 @@ test('servidor: resuelve el paquete por dispositivo en multi-proyecto', async ()
   const base = `http://127.0.0.1:${server.address().port}`;
 
   try {
-    let response = await fetch(`${base}/api/devices?t=test-token`);
+    let response = await fetch(`${base}/api/projects?t=test-token`);
+    assert.equal(response.status, 200);
+    const projects = (await response.json()).data;
+    assert.deepEqual(projects.map((entry) => entry.id), ['uno', 'dos']);
+
+    response = await fetch(`${base}/api/projects/uno/builds?t=test-token`);
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).data, []);
+
+    response = await fetch(`${base}/api/projects/uno/builds?t=test-token`, {
+      method: 'POST',
+      body: JSON.stringify({ path: apk, package: 'com.uno' }),
+    });
+    assert.equal(response.status, 201);
+    const added = (await response.json()).data;
+    assert.equal(added.projectId, 'uno');
+
+    response = await fetch(`${base}/api/projects/uno/builds?t=test-token`);
+    assert.equal((await response.json()).data.length, 1);
+    response = await fetch(`${base}/api/projects/dos/builds?t=test-token`);
+    assert.equal((await response.json()).data.length, 0);
+
+    response = await fetch(`${base}/api/projects/uno?t=test-token`);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).data.id, 'uno');
+
+    response = await fetch(`${base}/api/projects/uno/devices?t=test-token`);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).data.length, 2);
+
+    response = await fetch(`${base}/api/devices?t=test-token&project=uno`);
     assert.equal(response.status, 200);
     let devices = (await response.json()).data;
     assert.equal(devices.find((d) => d.serial === 'device-a').app.package, 'com.uno');
+    assert.equal(
+      devices.find((d) => d.serial === 'device-b').app.package,
+      'com.uno',
+      'sin paquete propio usa el último del proyecto'
+    );
+
+    response = await fetch(`${base}/api/devices?t=test-token&project=dos`);
+    devices = (await response.json()).data;
     assert.equal(devices.find((d) => d.serial === 'device-b').app.package, 'com.dos');
 
-    response = await fetch(`${base}/api/devices?t=test-token&package=com.forzado`);
+    response = await fetch(`${base}/api/devices?t=test-token&project=uno&package=com.forzado`);
     devices = (await response.json()).data;
     assert.equal(devices[0].app.package, 'com.forzado');
     assert.equal(devices[1].app.package, 'com.forzado');
 
-    response = await fetch(`${base}/api/devices/device-a/launch?t=test-token`, {
+    response = await fetch(`${base}/api/devices/device-a/launch?t=test-token&project=uno`, {
       method: 'POST',
       body: JSON.stringify({}),
     });
@@ -69,7 +117,14 @@ test('servidor: resuelve el paquete por dispositivo en multi-proyecto', async ()
 
     response = await fetch(`${base}/api/devices/device-b/launch?t=test-token`, {
       method: 'POST',
-      body: JSON.stringify({ package: 'com.elegido' }),
+      body: JSON.stringify({ project: 'dos' }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(launched.at(-1).packageName, 'com.dos');
+
+    response = await fetch(`${base}/api/devices/device-b/launch?t=test-token`, {
+      method: 'POST',
+      body: JSON.stringify({ project: 'dos', package: 'com.elegido' }),
     });
     assert.equal(response.status, 200);
     assert.equal(launched.at(-1).packageName, 'com.elegido');
@@ -79,7 +134,8 @@ test('servidor: resuelve el paquete por dispositivo en multi-proyecto', async ()
     adb.launch = originalLaunch;
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
-    fs.rmSync(dataDir, { recursive: true, force: true });
+    fs.rmSync(dataA, { recursive: true, force: true });
+    fs.rmSync(dataB, { recursive: true, force: true });
   }
 });
 

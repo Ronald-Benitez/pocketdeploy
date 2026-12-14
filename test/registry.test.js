@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const registry = require('../src/registry');
+const state = require('../src/state');
 
 const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pocketdeploy-registry-'));
 
@@ -57,14 +58,12 @@ test('registro: alta, deduplicación y consulta', () => {
 
 test('registro: recuerda el último paquete por dispositivo', () => {
   const dataDir = makeTempDir();
-  const config = { lastPackage: null, lastSerial: null, lastPackages: {} };
-
   try {
-    registry.updateConfigAfterInstall(dataDir, config, 'device-a', 'com.uno');
-    registry.updateConfigAfterInstall(dataDir, config, 'device-b', 'com.dos');
-    registry.updateConfigAfterInstall(dataDir, config, 'device-a', 'com.tres');
+    state.recordInstall(dataDir, 'device-a', 'com.uno');
+    state.recordInstall(dataDir, 'device-b', 'com.dos');
+    state.recordInstall(dataDir, 'device-a', 'com.tres');
 
-    const stored = require('../src/config').loadConfig(dataDir);
+    const stored = state.load(dataDir);
     assert.equal(stored.lastPackage, 'com.tres');
     assert.equal(stored.lastPackages['device-a'], 'com.tres');
     assert.equal(stored.lastPackages['device-b'], 'com.dos');

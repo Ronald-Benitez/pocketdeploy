@@ -12,6 +12,7 @@ const {
 } = require('./util');
 const configModule = require('./config');
 const registry = require('./registry');
+const state = require('./state');
 const { analyzeApk } = require('./apk');
 const adb = require('./adb');
 const net = require('./net');
@@ -35,6 +36,10 @@ const STATUS_BY_CODE = {
   APK_INVALID: 422,
   BUILD_NOT_FOUND: 404,
   BUILD_AMBIGUOUS: 409,
+  PROJECT_NOT_FOUND: 404,
+  PROJECT_REQUIRED: 400,
+  PROJECT_ID_CONFLICT: 409,
+  PROJECT_MANIFEST_INVALID: 422,
   DEVICE_NOT_FOUND: 404,
   DEVICE_NOT_READY: 409,
   NO_DEVICE: 400,
@@ -195,10 +200,95 @@ const deviceSummary = (device, packageName = null) => {
   }
 };
 
-const startServer = ({ dataDir, config, logger = console } = {}) => {
-  const resolvedDataDir = configModule.resolveDataDir(dataDir);
-  const resolvedConfig = config || configModule.loadConfig(resolvedDataDir);
+const startServer = ({
+  dataDir,
+  projects: projectInput,
+  config,
+  logger = console,
+} = {}) => {
+  const resolvedConfig = config || configModule.loadConfig(configModule.resolveConfigDir());
   const startedAt = new Date().toISOString();
+
+  const normalizeProject = (entry, fallbackId) => ({
+    id: entry.id || fallbackId,
+    name: entry.name || entry.id || fallbackId,
+    root: entry.root || null,
+    stateDir: entry.stateDir || entry.root || configModule.resolveDataDir(dataDir),
+    manifest: entry.manifest || null,
+  });
+
+  const projectList =
+    Array.isArray(projectInput) && projectInput.length > 0
+      ? projectInput.map((entry, index) => normalizeProject(entry, `project-${index + 1}`))
+      : [
+          normalizeProject(
+            { id: 'default', name: 'PocketDeploy', root: dataDir, stateDir: dataDir },
+            'default'
+          ),
+        ];
+
+  const defaultProject = projectList[0];
+  const findProject = (id) =>
+    projectList.find(
+      (entry) =>
+        entry.id === id ||
+        (entry.root && path.resolve(entry.root) === path.resolve(String(id)))
+    ) || null;
+
+  const projectFrom = (url, body = null) => {
+    const ref = body?.project || url.searchParams.get('project');
+    if (!ref) return defaultProject;
+    const found = findProject(ref);
+    if (!found) {
+      throw new PocketDeployError(
+        'PROJECT_NOT_FOUND',
+        `No hay proyecto "${ref}" en este gateway.`,
+        { detail: projectList.map((entry) => entry.id).join(', ') }
+      );
+    }
+    return found;
+  };
+
+  const withProject = (entry, build) => ({
+    ...build,
+    projectId: entry.id,
+    projectName: entry.name,
+  });
+
+  const listBuildsFor = (entry, filters = {}) =>
+    registry
+      .listBuilds(entry.stateDir, filters)
+      .map((build) => withProject(entry, build));
+
+  const listAllBuilds = (filters = {}) => {
+    const limit = filters.limit ? Number(filters.limit) : null;
+    const builds = projectList.flatMap((entry) =>
+      listBuildsFor(entry, { ...filters, limit: undefined })
+    );
+    builds.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return limit ? builds.slice(0, limit) : builds;
+  };
+
+  const findBuildAnywhere = (id, projectHint = null) => {
+    if (projectHint) {
+      return {
+        project: projectHint,
+        build: registry.findBuild(projectHint.stateDir, { id }),
+      };
+    }
+    for (const entry of projectList) {
+      try {
+        return { project: entry, build: registry.findBuild(entry.stateDir, { id }) };
+      } catch (error) {
+        if (error.code !== 'BUILD_NOT_FOUND') throw error;
+      }
+    }
+    throw new PocketDeployError('BUILD_NOT_FOUND', 'No se encontró el build.', {
+      detail: id,
+    });
+  };
+
+  const stateFor = (entry) => state.load(entry.stateDir);
 
   const authorized = (req, url) => auth.isAuthorized(req, url, resolvedConfig.token);
 
@@ -220,10 +310,32 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
 
   const handle = async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    const pathname = decodeURIComponent(url.pathname);
+    let pathname = decodeURIComponent(url.pathname);
     logger.log?.(`[http] ${safeUrlForLog(req)}`);
 
     try {
+      let scopedProject = null;
+      const projectRoute = pathname.match(/^\/api\/projects\/([^/]+)(\/.*)?$/);
+      if (projectRoute) {
+        scopedProject = findProject(projectRoute[1]);
+        if (!scopedProject) {
+          throw new PocketDeployError(
+            'PROJECT_NOT_FOUND',
+            `No hay proyecto "${projectRoute[1]}" en este gateway.`
+          );
+        }
+        const rest = projectRoute[2] || '/';
+        if (rest === '/') {
+          pathname = '/api/project';
+        } else if (rest === '/builds' || rest.startsWith('/builds/')) {
+          pathname = `/api${rest}`;
+        } else if (rest === '/devices' || rest.startsWith('/devices/')) {
+          pathname = `/api${rest}`;
+        } else {
+          pathname = rest;
+        }
+      }
+
       if (pathname === '/health') {
         return sendJson(res, 200, { ok: true, service: 'pocketdeploy', startedAt });
       }
@@ -237,6 +349,8 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
           lanUrl: publicBase(),
           tokenRequired: true,
           startedAt,
+          projects: projectList.map((entry) => ({ id: entry.id, name: entry.name })),
+          defaultProject: defaultProject.id,
         });
       }
 
@@ -266,15 +380,47 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
         });
       }
 
+      if (pathname === '/api/projects' && req.method === 'GET') {
+        const data = projectList.map((entry) => ({
+          id: entry.id,
+          name: entry.name,
+          root: entry.root,
+          manifest: entry.manifest,
+          builds: registry.listBuilds(entry.stateDir, {}).length,
+          lastPackage: stateFor(entry).lastPackage,
+        }));
+        return sendJson(res, 200, { ok: true, data });
+      }
+
+      if (scopedProject && pathname === '/api/project' && req.method === 'GET') {
+        const builds = registry.listBuilds(scopedProject.stateDir, {});
+        return sendJson(res, 200, {
+          ok: true,
+          data: {
+            id: scopedProject.id,
+            name: scopedProject.name,
+            root: scopedProject.root,
+            manifest: scopedProject.manifest,
+            builds: builds.length,
+            lastPackage: stateFor(scopedProject).lastPackage,
+            lastPackages: stateFor(scopedProject).lastPackages,
+          },
+        });
+      }
+
       if (pathname === '/api/builds' && req.method === 'GET') {
-        const builds = registry.listBuilds(resolvedDataDir, {
+        const filters = {
           package: url.searchParams.get('package') || undefined,
           abi: url.searchParams.get('abi') || undefined,
           channel: url.searchParams.get('channel') || undefined,
           limit: url.searchParams.get('limit')
             ? Number(url.searchParams.get('limit'))
             : undefined,
-        });
+        };
+        const requestedProject = scopedProject || (url.searchParams.get('project') ? projectFrom(url) : null);
+        const builds = requestedProject
+          ? listBuildsFor(requestedProject, filters)
+          : listAllBuilds(filters);
         return sendJson(res, 200, { ok: true, data: builds });
       }
 
@@ -283,36 +429,40 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
         if (!body.path) {
           throw new PocketDeployError('BAD_REQUEST', 'Falta path del APK.');
         }
+        const targetProject = scopedProject || projectFrom(url, body);
         const metadata = analyzeApk(body.path, { package: body.package });
-        const result = registry.addBuild(resolvedDataDir, metadata, {
+        const result = registry.addBuild(targetProject.stateDir, metadata, {
           notes: body.notes,
           channel: body.channel || resolvedConfig.defaultChannel,
           copy: Boolean(body.copy),
         });
         return sendJson(res, result.created ? 201 : 200, {
           ok: true,
-          data: result.build,
+          data: withProject(targetProject, result.build),
           created: result.created,
         });
       }
 
       const buildMatch = pathname.match(/^\/api\/builds\/([^/]+)$/);
       if (buildMatch && req.method === 'GET') {
-        const build = registry.findBuild(resolvedDataDir, { id: buildMatch[1] });
-        return sendJson(res, 200, { ok: true, data: build });
+        const found = findBuildAnywhere(buildMatch[1], scopedProject);
+        return sendJson(res, 200, {
+          ok: true,
+          data: withProject(found.project, found.build),
+        });
       }
 
       const apkMatch = pathname.match(/^\/apk\/([^/]+)$/);
       if (apkMatch && req.method === 'GET') {
-        const build = registry.findBuild(resolvedDataDir, { id: apkMatch[1] });
-        return serveApk(req, res, build);
+        const found = findBuildAnywhere(apkMatch[1], scopedProject);
+        return serveApk(req, res, found.build);
       }
 
       const qrMatch = pathname.match(/^\/qr\/([^/]+)\.svg$/);
       if (qrMatch && req.method === 'GET') {
-        const build = registry.findBuild(resolvedDataDir, { id: qrMatch[1] });
+        const found = findBuildAnywhere(qrMatch[1], scopedProject);
         const downloadUrl = net.withToken(
-          `${publicBase()}/apk/${build.id}`,
+          `${publicBase()}/apk/${found.build.id}?project=${encodeURIComponent(found.project.id)}`,
           resolvedConfig.token
         );
         const svg = await net.qrSvg(downloadUrl, { width: 360 });
@@ -325,27 +475,33 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
       }
 
       if (pathname === '/latest' && req.method === 'GET') {
-        const build = registry.latestBuild(resolvedDataDir, {
+        const targetProject = scopedProject || projectFrom(url);
+        const build = registry.latestBuild(targetProject.stateDir, {
           package: url.searchParams.get('package') || undefined,
           abi: url.searchParams.get('abi') || undefined,
         });
         if (!build) {
           throw new PocketDeployError('BUILD_NOT_FOUND', 'No hay builds que coincidan.');
         }
-        return sendJson(res, 200, { ok: true, data: build });
+        return sendJson(res, 200, {
+          ok: true,
+          data: withProject(targetProject, build),
+        });
       }
 
       if (pathname === '/api/devices' && req.method === 'GET') {
+        const targetProject = scopedProject || projectFrom(url);
         const requestedPackage = url.searchParams.get('package') || null;
+        const projectState = stateFor(targetProject);
         const globalFallback =
-          resolvedConfig.lastPackage ||
-          registry.latestBuild(resolvedDataDir, {})?.package ||
+          projectState.lastPackage ||
+          registry.latestBuild(targetProject.stateDir, {})?.package ||
           null;
         const devices = adb.listDevices().map((device) =>
           deviceSummary(
             device,
             requestedPackage ||
-              resolvedConfig.lastPackages?.[device.serial] ||
+              projectState.lastPackages?.[device.serial] ||
               globalFallback
           )
         );
@@ -359,24 +515,31 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
 
         if (action === 'install' && req.method === 'POST') {
           const body = await readBody(req);
-          const targetPackage =
-            body.package ||
-            resolvedConfig.lastPackages?.[serial] ||
-            resolvedConfig.lastPackage ||
-            undefined;
-          const build = body.buildId
-            ? registry.findBuild(resolvedDataDir, { id: body.buildId })
-            : registry.findBuild(resolvedDataDir, {
-                latest: true,
-                package: targetPackage,
-                abi: body.abi,
-              });
+          let targetProject = scopedProject || projectFrom(url, body);
+          let build;
+          if (body.buildId) {
+            const found = findBuildAnywhere(body.buildId, scopedProject);
+            targetProject = found.project;
+            build = found.build;
+          } else {
+            const projectState = stateFor(targetProject);
+            const targetPackage =
+              body.package ||
+              projectState.lastPackages?.[serial] ||
+              projectState.lastPackage ||
+              undefined;
+            build = registry.findBuild(targetProject.stateDir, {
+              latest: true,
+              package: targetPackage,
+              abi: body.abi,
+            });
+          }
           const { checks } = checkInstall(serial, build);
           const blocking = blockingChecks(checks);
           if (blocking.length > 0 && !body.force) {
             return sendJson(res, 409, {
               ok: false,
-              data: { checks, blocking },
+              data: { checks, blocking, projectId: targetProject.id },
               error: {
                 code: 'INSTALL_CHECKS_FAILED',
                 message: 'El build no pasa las comprobaciones previas.',
@@ -385,23 +548,32 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
             });
           }
           if (body.dryRun) {
-            return sendJson(res, 200, { ok: true, data: { checks, installed: false, dryRun: true } });
+            return sendJson(res, 200, {
+              ok: true,
+              data: {
+                checks,
+                installed: false,
+                dryRun: true,
+                build: withProject(targetProject, build),
+                projectId: targetProject.id,
+              },
+            });
           }
           const result = await adb.install(serial, build.path, {
             autoAccept: Boolean(body.autoAccept),
             timeoutMs: body.timeoutMs,
           });
           if (result.ok) {
-            registry.updateConfigAfterInstall(
-              resolvedDataDir,
-              resolvedConfig,
-              serial,
-              build.package
-            );
+            state.recordInstall(targetProject.stateDir, serial, build.package);
           }
           return sendJson(res, result.ok ? 200 : 500, {
             ok: result.ok,
-            data: { checks, build, install: result },
+            data: {
+              checks,
+              build: withProject(targetProject, build),
+              projectId: targetProject.id,
+              install: result,
+            },
             error: result.ok
               ? undefined
               : {
@@ -414,10 +586,12 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
 
         if (action === 'launch' && req.method === 'POST') {
           const body = await readBody(req);
+          const targetProject = scopedProject || projectFrom(url, body);
+          const projectState = stateFor(targetProject);
           const packageName =
             body.package ||
-            resolvedConfig.lastPackages?.[serial] ||
-            resolvedConfig.lastPackage;
+            projectState.lastPackages?.[serial] ||
+            projectState.lastPackage;
           if (!packageName) {
             throw new PocketDeployError(
               'PACKAGE_REQUIRED',
@@ -427,7 +601,11 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
           const result = adb.launch(serial, packageName);
           return sendJson(res, result.ok ? 200 : 500, {
             ok: result.ok,
-            data: { package: packageName, launch: result },
+            data: {
+              package: packageName,
+              projectId: targetProject.id,
+              launch: result,
+            },
             error: result.ok
               ? undefined
               : { code: 'LAUNCH_FAILED', message: 'No se pudo lanzar la app.', detail: result.stderr },
@@ -458,11 +636,18 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
 
         if (action === 'doctor' && req.method === 'POST') {
           const body = await readBody(req);
-          const build = body.buildId
-            ? registry.findBuild(resolvedDataDir, { id: body.buildId })
+          const found = body.buildId
+            ? findBuildAnywhere(body.buildId, scopedProject)
             : null;
-          const checks = adb.doctor(serial, { build });
-          return sendJson(res, 200, { ok: true, data: { checks, build } });
+          const checks = adb.doctor(serial, { build: found?.build || null });
+          return sendJson(res, 200, {
+            ok: true,
+            data: {
+              checks,
+              build: found ? withProject(found.project, found.build) : null,
+              projectId: (found?.project || scopedProject)?.id || null,
+            },
+          });
         }
       }
 
@@ -484,7 +669,13 @@ const startServer = ({ dataDir, config, logger = console } = {}) => {
     socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
   });
 
-  return { server, config: resolvedConfig, dataDir: resolvedDataDir, publicBase };
+  return {
+    server,
+    config: resolvedConfig,
+    dataDir: dataDir ? configModule.resolveDataDir(dataDir) : null,
+    projects: projectList,
+    publicBase,
+  };
 };
 
 module.exports = {

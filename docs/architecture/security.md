@@ -56,7 +56,8 @@ para un atacante con acceso físico a la PC.
 ## Token
 
 - Se genera con `crypto.randomBytes` en el primer arranque.
-- Se guarda en `data/config.json` con permisos de usuario.
+- Se guarda en `$XDG_CONFIG_HOME/pocketdeploy/config.json` con permisos de
+  usuario.
 - Se puede rotar con `pocketdeploy token --rotate`; los enlaces antiguos dejan de
   funcionar.
 - No se imprime en la salida normal; `token --show` es explícito.

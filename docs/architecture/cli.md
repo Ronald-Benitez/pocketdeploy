@@ -17,11 +17,23 @@ servidor, salvo `serve`; `--json` produce salida estable para agentes.
 - Ningún comando borra builds sin `--force` o confirmación interactiva.
 - La salida humana es breve; la salida `--json` es la fuente para scripts.
 
+## Proyecto activo
+
+- `--project <id|ruta>` manda.
+- Si no, se busca `.devtools/project.json` subiendo desde el cwd.
+- Si no, se usa el único proyecto registrado; con varios, error
+  `PROJECT_REQUIRED`.
+- El estado del proyecto vive en `.devtools/local/pocketdeploy/`; el índice en
+  `$XDG_DATA_HOME/pocketdeploy/projects.json` y la config/token en
+  `$XDG_CONFIG_HOME/pocketdeploy/config.json`.
+- `--data-dir` mantiene el modo legado de una carpeta.
+
 ## Comandos
 
 | Comando | Uso | Efecto |
 | --- | --- | --- |
-| `add <apk>` | Registrar un build | Calcula metadatos y lo añade al registro |
+| `project` | Gestionar proyectos | `init`, `add`, `list`, `show`, `remove` |
+| `add <apk>` | Registrar un build | Calcula metadatos y lo añade al proyecto activo |
 | `list` | Listar builds | Tabla ordenada por fecha |
 | `serve` | Levantar servidor y web | API + QR + descargas |
 | `watch <dir>` | Vigilar una carpeta | Registra APK nuevos automáticamente |
@@ -39,13 +51,15 @@ servidor, salvo `serve`; `--json` produce salida estable para agentes.
 
 | Opción | Aplica a | Uso |
 | --- | --- | --- |
+| `--project <id\|ruta>` | Todos | Fuerza el proyecto activo |
+| `--data-dir <dir>` | Todos | Modo legado de una sola carpeta |
 | `--serial <serial>` | Comandos de dispositivo | Selecciona el teléfono |
 | `--latest` | `install` | Build más reciente del paquete del dispositivo, o global |
 | `--abi <abi>` | `add`, `install` | Filtra o fuerza ABI |
 | `--notes <texto>` | `add` | Notas del build |
 | `--channel <nombre>` | `add`, `list` | Canal lógico (`dev`, `preview`) |
 | `--package <paquete>` | `devices`, `add`, `install`, `launch` | Fuerza o filtra el paquete |
-| `--copy` | `add` | Copia el APK a `data/apks/` |
+| `--copy` | `add` | Copia el APK al estado local del proyecto |
 | `--auto-accept` | `install` | Pulsa el diálogo visible de MIUI |
 | `--dry-run` | `install` | Comprueba sin instalar |
 | `--port <n>` | `serve` | Puerto, por defecto 8787 |
