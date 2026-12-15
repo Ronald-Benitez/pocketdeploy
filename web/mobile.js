@@ -1,6 +1,8 @@
 const buildsElement = document.getElementById('builds');
 const refreshButton = document.getElementById('refresh');
 const toastElement = document.getElementById('toast');
+const installButton = document.getElementById('install-pwa');
+let deferredInstallPrompt = null;
 
 const escapeHtml = (value) =>
   String(value ?? '')
@@ -106,4 +108,34 @@ const load = async () => {
 };
 
 refreshButton.addEventListener('click', load);
+
+if (installButton) {
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    installButton.hidden = false;
+  });
+  installButton.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try {
+      await deferredInstallPrompt.userChoice;
+    } finally {
+      deferredInstallPrompt = null;
+      installButton.hidden = true;
+    }
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    installButton.hidden = true;
+    toast('App instalada.');
+  });
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  });
+}
+
 load();

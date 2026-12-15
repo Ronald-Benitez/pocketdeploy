@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PocketDeploy · Descargas</title>
+  <meta name="theme-color" content="#0f766e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="mobile-page">
@@ -17,7 +24,10 @@
   <main class="mobile-layout">
     <div class="panel-head">
       <h2>Builds disponibles</h2>
-      <button id="refresh" class="button secondary" type="button">Actualizar</button>
+      <div class="mobile-actions">
+        <button id="install-pwa" class="button secondary" type="button" hidden>Instalar app</button>
+        <button id="refresh" class="button secondary" type="button">Actualizar</button>
+      </div>
     </div>
     <div id="builds" class="builds mobile-builds">
       <p class="empty">Cargando builds…</p>

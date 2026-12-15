@@ -208,6 +208,17 @@ Herramientas: `list_projects`, `get_project`, `list_builds`, `get_build`,
 logs en stdout. `install_build` reutiliza comprobaciones, diagnóstico MIUI,
 verificación, `dryRun`, `force` y `autoAccept`.
 
+## PWA de descargas
+
+La página móvil `/m` puede instalarse como PWA (acceso directo, sin APK):
+
+- `manifest.webmanifest` con `start_url: /m`, iconos 192/512 y modo standalone.
+- `sw.js` cachea solo el shell estático y `offline.html`; no cachea `/api/`,
+  `/apk/`, `/qr/` ni respuestas autenticadas.
+- Botón **Instalar app** cuando el navegador emite `beforeinstallprompt`.
+- Manifest, service worker, offline e iconos son públicos; `/m` sigue pidiendo
+  token/cookie. El APK se instala aparte con un toque.
+
 ## Seguridad y MIUI
 
 - El servidor es de LAN y exige token; no lo expongas a Internet.

@@ -303,3 +303,62 @@ test('servidor: la instalación fallida devuelve diagnóstico MIUI accionable', 
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('servidor: sirve PWA móvil sin token y sin cachear API/APK', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketdeploy-pwa-'));
+  const config = {
+    schema: 1,
+    port: 0,
+    host: '127.0.0.1',
+    token: 'test-token',
+    defaultChannel: 'dev',
+  };
+  const { server } = startServer({ dataDir, config, logger: { log() {} } });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    let response = await fetch(`${base}/manifest.webmanifest`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /manifest\+json/);
+    const manifest = await response.json();
+    assert.equal(manifest.start_url, '/m');
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.icons.length, 3);
+
+    response = await fetch(`${base}/sw.js`);
+    assert.equal(response.status, 200);
+    const sw = await response.text();
+    assert.match(sw, /STATIC_ASSETS/);
+    assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
+    assert.match(sw, /url\.pathname\.startsWith\('\/apk\/'\)/);
+
+    response = await fetch(`${base}/offline.html`);
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /Sin conexión/);
+
+    response = await fetch(`${base}/icons/icon-192.png`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/png');
+
+    response = await fetch(`${base}/m?t=test-token`, { redirect: 'manual' });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), '/m');
+    const cookie = response.headers.get('set-cookie').split(';')[0];
+    response = await fetch(`${base}/m`, { headers: { Cookie: cookie } });
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /rel="manifest"/);
+    assert.match(html, /id="install-pwa"/);
+
+    response = await fetch(`${base}/mobile.js`);
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /serviceWorker\.register\('\/sw\.js'/);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});

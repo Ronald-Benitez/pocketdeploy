@@ -26,7 +26,7 @@ Accesibilidad · Contenido.
 | Detalle de build | `/build/:id` | Metadatos, notas, QR y descarga |
 | Dispositivos | `/devices` | Estado y acciones por serial |
 | Diagnóstico | `/doctor` | Comprobaciones de ADB/MIUI |
-| Página móvil | `/m` | Descargar la última build |
+| Página móvil | `/m` | Descargar builds e instalar la PWA |
 | QR | `/qr/:id.svg` | Imagen para escanear |
 
 ## Layout
@@ -63,6 +63,8 @@ Accesibilidad · Contenido.
 - **Carga:** esqueleto o texto breve; sin spinners infinitos.
 - **Error:** código, causa y acción sugerida.
 - **Sin dispositivo:** muestra el comando para conectar por USB.
+- **Sin red:** `offline.html` explica que la PC no responde y permite reintentar.
+- **PWA instalable:** botón **Instalar app** solo cuando el navegador lo ofrece.
 - **Build incompatible:** explica ABI/versión y ofrece el build correcto.
 - **Descarga:** progreso si el navegador lo permite; si no, enlace directo.
 

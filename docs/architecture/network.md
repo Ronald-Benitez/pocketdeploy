@@ -49,13 +49,21 @@ avisos · Firewall · Web de escritorio · Accesibilidad.
 
 ## PWA
 
-- La página móvil puede instalarse como PWA desde Chrome (“Añadir a pantalla de
-  inicio”).
-- No requiere APK ni permiso de instalación; es solo un acceso directo.
-- El manifest y el service worker son opcionales; si se añaden, no deben cachear
-  APK ni respuestas autenticadas.
+- La página móvil `/m` es instalable como PWA desde Chrome (“Añadir a pantalla
+  de inicio” o botón **Instalar app** si el navegador emite
+  `beforeinstallprompt`).
+- `manifest.webmanifest` declara `start_url: /m`, `display: standalone`,
+  `theme_color`, iconos 192/512 y variante `maskable`.
+- `sw.js` cachea solo el shell estático (`styles.css`, `mobile.js`, manifest,
+  iconos y `offline.html`); nunca cachea `/api/`, `/apk/` ni `/qr/` ni
+  respuestas autenticadas. Si una navegación falla sin red, sirve
+  `offline.html`.
+- `/manifest.webmanifest`, `/sw.js`, `/offline.html` e `/icons/*` son públicos
+  sin token; los datos y descargas siguen exigiendo token/cookie.
 - La PWA no sustituye al instalador del sistema: el APK se sigue instalando con
-  un toque.
+  un toque. No requiere APK ni permiso de instalación; es un acceso directo.
+- Companion Android y OTA self-hosted no se implementan en este repo; quedan
+  como opcionales fuera del camino crítico.
 
 ## HTTP y avisos
 

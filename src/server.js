@@ -28,6 +28,7 @@ const MIME = {
   '.svg': 'image/svg+xml; charset=utf-8',
   '.png': 'image/png',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.ico': 'image/x-icon',
 };
 
@@ -356,6 +357,16 @@ const startServer = ({
 
       if (pathname === '/styles.css' || pathname === '/app.js' || pathname === '/mobile.js') {
         return serveStatic(res, path.join(WEB_DIR, pathname.slice(1)));
+      }
+
+      if (
+        pathname === '/manifest.webmanifest' ||
+        pathname === '/sw.js' ||
+        pathname === '/offline.html' ||
+        pathname.startsWith('/icons/')
+      ) {
+        const file = path.resolve(WEB_DIR, pathname.slice(1));
+        if (file.startsWith(WEB_DIR) && serveStatic(res, file)) return;
       }
 
       if (pathname === '/' && req.method === 'GET') {

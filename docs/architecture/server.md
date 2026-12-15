@@ -66,6 +66,11 @@ Rutas scoped por proyecto (recomendadas):
 | `GET` | `/api/projects/:id/devices/:serial/logcat` | Logs |
 | `POST` | `/api/projects/:id/devices/:serial/doctor` | Diagnóstico |
 
+Rutas públicas sin token (shell/PWA): `/styles.css`, `/app.js`, `/mobile.js`,
+`/manifest.webmanifest`, `/sw.js`, `/offline.html`, `/icons/*`. `/` y `/m`
+redirigen canjeando `?t=<token>` por cookie; el resto de `/api/...` y las
+descargas exigen autorización.
+
 Rutas de compatibilidad (usan `?project=` o el primer proyecto):
 `/`, `/m`, `/api/config`, `/api/builds`, `/api/builds/:id`, `/apk/:id`,
 `/qr/:id.svg`, `/latest`, `/api/devices`, `/api/devices/:serial/*`.

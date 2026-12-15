@@ -4,8 +4,8 @@
 histórico de PocketDeploy.
 **Resumen:** estado de las fases, fase activa y enlaces al plan y a la
 arquitectura. Las reglas no viven aquí.
-**Secciones:** Estado · Fase activa · Resultado Fase 4 · Resultado Fase 3 · Resultado Fase 2 · Resultado Fase 1.1 ·
-Resumen histórico · Decisiones.
+**Secciones:** Estado · Fase activa · Resultados Fase 5–0 · Resumen histórico ·
+Decisiones.
 
 **Última actualización:** 2026-12-14
 
@@ -19,13 +19,25 @@ Resumen histórico · Decisiones.
 | Fase 2 — Proyecto, gateway y datos por proyecto | ✅ Finalizada | 2026-12-14 |
 | Fase 3 — MIUI y operación robusta | ✅ Finalizada | 2026-12-14 |
 | Fase 4 — Integración con agentes y MCP opcional | ✅ Finalizada | 2026-12-14 |
-| Fase 5 — PWA, companion y OTA opcional | ⏳ Planificada | — |
+| Fase 5 — PWA, companion y OTA opcional | ✅ Finalizada | 2026-12-14 |
 
 ## Fase activa
 
-No hay fase activa. La siguiente es la Fase 5 — PWA, companion y OTA opcional.
-El detalle de la Fase 1 vive en
+No hay fase activa. Todas las fases planificadas están finalizadas. El detalle
+de la Fase 1 vive en
 [`legacy/fase-01-mvp-distribucion.md`](legacy/fase-01-mvp-distribucion.md).
+
+## Resultado Fase 5
+
+- PWA instalable en `/m`: manifest (`start_url: /m`), iconos 192/512 normal y
+  maskable, `theme-color` y botón **Instalar app** con
+  `beforeinstallprompt`.
+- `/sw.js` cachea solo shell estático y `offline.html`; nunca `/api/`, `/apk/`
+  ni `/qr/`. `/manifest.webmanifest`, `/sw.js`, `/offline.html` e `/icons/*` son
+  públicos; `/m` sigue con token/cookie.
+- Companion Android y OTA quedan opcionales no adoptados, fuera del camino
+  crítico.
+- Verificación: 37 pruebas, `docs:audit` y `dist` en verde.
 
 ## Resultado Fase 4
 
@@ -72,38 +84,27 @@ El detalle de la Fase 1 vive en
 
 ## Resultado Fase 1.1
 
-- Eliminado el último acoplamiento a PocketTool en el código: el nombre de
-  descarga ya no cae a `PocketTool` y usa el paquete o `app`.
-- `lastPackages[serial]`: cada dispositivo recuerda su último paquete instalado;
-  `install --latest`, `launch` y `/api/devices` lo prefieren antes del fallback
-  global.
-- La web ya no lanza “el último build” sin contexto; deja que el servidor
-  resuelva el paquete por dispositivo.
-- Documentación generalizada: integración multi-proyecto, ejemplos neutros y
-  contrato de `package`/`serial` explícito.
-- Verificación: 30 pruebas en verde y auditoría documental en verde.
+- Sin acoplamiento a PocketTool; descarga por paquete o `app`.
+- `lastPackages[serial]` recuerda el último paquete por dispositivo;
+  `install --latest`, `launch` y `/api/devices` lo prefieren al fallback global.
+- Docs y ejemplos generalizados con contrato `package`/`serial`.
+- Verificación: 30 pruebas y auditoría documental en verde.
 
 ## Resultado Fase 1
 
-- CLI completa del MVP: registro, lista, servidor, watcher, dispositivos,
+- CLI completa del MVP: registro, lista, serve, watcher, dispositivos,
   instalación, lanzamiento, captura, logs, doctor, QR, prune y token.
-- Metadatos desde `aapt`/`apksigner`, SHA-256 y fallback al nombre.
-- Servidor con token, panel de escritorio, página móvil y QR por build.
-- Smoke test: `vc84` instalado y lanzado en el POCO por USB; descarga por QR
-  confirmada en el teléfono personal.
-- 28 pruebas en verde y auditoría documental en verde.
-- Hallazgo ajeno resuelto: PocketTool `vc84` abría en blanco; se corrigió en su
-  Fase 34 (`SafeAreaProvider` + parche de Expo Router).
+- Metadatos desde `aapt`/`apksigner`, SHA-256 y fallback al nombre; servidor con
+  token, panel, página móvil y QR por build.
+- Smoke test `vc84` por USB y descarga por QR confirmados; 28 pruebas y docs
+  audit en verde.
 
 ## Resultado Fase 0
 
-- Repositorio y estructura documental creados antes que el código de producto.
-- Contrato documental, índice, fases, arquitectura, diseño y plan de la Fase 1.
-- Skills y comandos para mantenimiento, verificación y cierre de fase.
-- Auditoría de documentación (`scripts/docs-audit.js`) con presupuestos,
-  cabeceras, índices, enlaces y anclas.
-- Decisiones cerradas: servidor en la PC, CLI primero, teléfono por navegador/PWA,
-  QR para el teléfono personal y un toque manual para instalar.
+- Estructura documental, contrato, índice, skills, comandos y auditoría de
+  documentación con presupuestos.
+- Decisiones: servidor en la PC, CLI primero, teléfono por navegador/PWA, QR
+  personal y confirmación manual al instalar.
 
 ## Resumen histórico
 
