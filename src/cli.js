@@ -474,10 +474,16 @@ const cmdInstall = async (args, ctx) => {
     return;
   }
 
-  if (!ctx.json) print('Instalando...');
+  if (!ctx.json) {
+    print(
+      `Instalando…${options['auto-accept'] ? ' (auto-aceptado de diálogos MIUI)' : ''}`
+    );
+  }
   const result = await adb.install(device.serial, build.path, {
     autoAccept: Boolean(options['auto-accept']),
+    build,
   });
+  const diagnosis = result.ok ? null : adb.diagnoseInstallResult(result);
 
   if (result.ok) {
     state.recordInstall(ctx.dataDir, device.serial, build.package);
@@ -486,23 +492,42 @@ const cmdInstall = async (args, ctx) => {
   if (ctx.json) {
     printJson({
       ok: result.ok,
-      data: { checks, build, install: result },
+      data: { checks, build, install: result, diagnosis },
       ...(result.ok
         ? {}
         : {
             error: {
               code: 'INSTALL_FAILED',
-              message: 'La instalación falló.',
-              detail: result.output || result.stderr || 'sin detalle',
+              message: diagnosis?.title || 'La instalación falló.',
+              detail: diagnosis?.detail || result.output || result.stderr || 'sin detalle',
             },
           }),
     });
   } else if (result.ok) {
     print(`Instalado en ${device.serial}.`);
-    if (result.autoAccept) print(`Auto-aceptado: ${result.autoAccept.taps} toque(s).`);
+    if (result.autoAccept) {
+      print(
+        `Auto-aceptado: ${result.autoAccept.taps} toque(s), ${result.autoAccept.uiDumps} UI(s) leída(s).`
+      );
+      if (result.autoAccept.lastTapError) print(`  último error de tap: ${result.autoAccept.lastTapError}`);
+    }
+    if (result.verification) {
+      if (result.verification.verified) {
+        print(
+          `Verificado: ${build.package} vc${result.verification.versionCode ?? '—'} instalado.`
+        );
+      } else {
+        print(
+          `AVISO: instalación reportada OK pero la verificación falló (${result.verification.reason}).`
+        );
+      }
+    }
   } else {
-    print('La instalación falló.');
-    if (result.output) print(result.output);
+    print(diagnosis?.title || 'La instalación falló.');
+    if (diagnosis?.detail) print(diagnosis.detail);
+    if (diagnosis?.recommendation) print(`→ ${diagnosis.recommendation}`);
+    for (const step of diagnosis?.steps || []) print(`  - ${step}`);
+    if (!diagnosis?.detail && result.output) print(result.output);
   }
 
   if (!result.ok) process.exitCode = 3;

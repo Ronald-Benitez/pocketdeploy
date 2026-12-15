@@ -562,7 +562,9 @@ const startServer = ({
           const result = await adb.install(serial, build.path, {
             autoAccept: Boolean(body.autoAccept),
             timeoutMs: body.timeoutMs,
+            build,
           });
+          const diagnosis = result.ok ? null : adb.diagnoseInstallResult(result);
           if (result.ok) {
             state.recordInstall(targetProject.stateDir, serial, build.package);
           }
@@ -573,13 +575,15 @@ const startServer = ({
               build: withProject(targetProject, build),
               projectId: targetProject.id,
               install: result,
+              diagnosis,
             },
             error: result.ok
               ? undefined
               : {
                   code: 'INSTALL_FAILED',
-                  message: 'La instalación falló.',
-                  detail: result.output || result.stderr || 'sin detalle',
+                  message: diagnosis?.title || 'La instalación falló.',
+                  detail:
+                    diagnosis?.detail || result.output || result.stderr || 'sin detalle',
                 },
           });
         }

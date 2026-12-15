@@ -38,7 +38,7 @@ servidor, salvo `serve`; `--json` produce salida estable para agentes.
 | `serve` | Levantar servidor y web | API + QR + descargas |
 | `watch <dir>` | Vigilar una carpeta | Registra APK nuevos automáticamente |
 | `devices` | Listar dispositivos | Serial, modelo, Android, ABI, app del paquete elegido |
-| `install <id>` | Instalar un build | `adb install -r`, con comprobaciones |
+| `install <id>` | Instalar un build | `adb install -r`, con comprobaciones, diagnóstico y verificación |
 | `launch` | Abrir la app | Lanza el último paquete de ese dispositivo o `--package` |
 | `shot` | Captura de pantalla | PNG del dispositivo |
 | `logs` | Leer `logcat` | Últimas N líneas, filtrables |
@@ -60,7 +60,7 @@ servidor, salvo `serve`; `--json` produce salida estable para agentes.
 | `--channel <nombre>` | `add`, `list` | Canal lógico (`dev`, `preview`) |
 | `--package <paquete>` | `devices`, `add`, `install`, `launch` | Fuerza o filtra el paquete |
 | `--copy` | `add` | Copia el APK al estado local del proyecto |
-| `--auto-accept` | `install` | Pulsa el diálogo visible de MIUI |
+| `--auto-accept` | `install` | Pulsa el diálogo visible de MIUI y reporta taps/fallos |
 | `--dry-run` | `install` | Comprueba sin instalar |
 | `--port <n>` | `serve` | Puerto, por defecto 8787 |
 | `--host <ip>` | `serve` | Interfaz, por defecto LAN |

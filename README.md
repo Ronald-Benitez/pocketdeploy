@@ -189,6 +189,13 @@ cookie tras abrir el panel.
 - En MIUI la instalación desatendida no está garantizada. Configura el teléfono
   una vez y, si hace falta, pulsa el diálogo visible. No hay root ni saltos de
   permisos.
+- `pocketdeploy doctor` revisa versión de `adb`, depuración USB,
+  `adb_install_need_confirm`, pantalla encendida/desbloqueada, espacio y
+  compatibilidad. Ante un fallo, CLI/API/web devuelven diagnóstico accionable
+  (`MIUI_USER_RESTRICTED`, `SIGNATURE_MISMATCH`, `VERSION_DOWNGRADE`, etc.).
+- `install` verifica el paquete y `versionCode` después de `Success` y avisa si
+  no coinciden. `--auto-accept` o el botón web **Instalar (auto)** (dispositivos
+  MIUI) pulsan el diálogo visible y reportan taps/fallos/lecturas UI/timeout.
 - Los logs no imprimen el token.
 
 ## Datos y Git

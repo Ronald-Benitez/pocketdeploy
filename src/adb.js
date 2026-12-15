@@ -25,6 +25,53 @@ const adb = (args, options = {}) =>
     maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
   });
 
+const parseAdbVersion = (output) => {
+  const match = String(output || '').match(/Android Debug Bridge version\s+([^\s]+)/i);
+  return match ? match[1] : null;
+};
+
+const adbVersion = () => {
+  const result = adb(['version'], { timeout: 10_000 });
+  return result.ok ? parseAdbVersion(`${result.stdout}\n${result.stderr}`) : null;
+};
+
+const parsePowerState = (output) => {
+  const match = String(output || '').match(/mWakefulness=(\w+)/);
+  if (!match) return null;
+  return { wakefulness: match[1], awake: match[1] === 'Awake' };
+};
+
+const parseLockState = (output) => {
+  const text = String(output || '');
+  const read = (key) => {
+    const match = text.match(new RegExp(`${key}=(true|false)`));
+    return match ? match[1] === 'true' : null;
+  };
+  const showing = read('mShowingLockscreen');
+  const dreaming = read('mDreamingLockscreen');
+  const keyguard = read('mKeyguardShowing') ?? read('isStatusBarKeyguard');
+  if (showing === null && dreaming === null && keyguard === null) return null;
+  return {
+    locked: Boolean(showing) || Boolean(dreaming) || Boolean(keyguard),
+    showingLockscreen: showing,
+    dreamingLockscreen: dreaming,
+    keyguard,
+  };
+};
+
+const getScreenState = (serial) => {
+  const power = adb(['shell', 'dumpsys', 'power'], { serial, timeout: 10_000 });
+  const wake = power.ok ? parsePowerState(power.stdout) : null;
+  const windowDump = adb(['shell', 'dumpsys', 'window'], { serial, timeout: 10_000 });
+  const lock = windowDump.ok ? parseLockState(windowDump.stdout) : null;
+  if (!wake && !lock) return null;
+  return {
+    awake: wake ? wake.awake : null,
+    wakefulness: wake ? wake.wakefulness : null,
+    locked: lock ? lock.locked : null,
+  };
+};
+
 const parseDevices = (output) => {
   const lines = String(output || '')
     .split(/\r?\n/)
@@ -163,7 +210,121 @@ const parseInstallOutput = (stdout, stderr) => {
     downgrade: /INSTALL_FAILED_VERSION_DOWNGRADE/i.test(output),
     signatureMismatch: /INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match/i.test(output),
     insufficientStorage: /INSTALL_FAILED_INSUFFICIENT_STORAGE/i.test(output),
+    timedOut: /timed out|timeout/i.test(output),
     output: output.trim(),
+  };
+};
+
+const verifyBuildAgainstInfo = (build, info) => {
+  if (!build?.package) return null;
+  if (!info || info.package !== build.package) {
+    return {
+      verified: false,
+      installed: false,
+      reason: 'package_not_found',
+      versionCode: null,
+      expectedVersionCode: build.versionCode ?? null,
+      versionName: null,
+    };
+  }
+  const versionOk =
+    build.versionCode === null ||
+    build.versionCode === undefined ||
+    info.versionCode === build.versionCode;
+  return {
+    verified: Boolean(versionOk),
+    installed: true,
+    reason: versionOk ? 'ok' : 'version_mismatch',
+    versionCode: info.versionCode ?? null,
+    expectedVersionCode: build.versionCode ?? null,
+    versionName: info.versionName || null,
+  };
+};
+
+const verifyInstalled = (serial, build) => {
+  if (!build?.package) return null;
+  return verifyBuildAgainstInfo(build, getPackageInfo(serial, build.package));
+};
+
+const diagnoseInstallResult = (result) => {
+  if (!result || result.ok) return null;
+  const detail = result.output || result.stderr || result.error || 'sin detalle';
+  if (result.userRestricted) {
+    return {
+      code: 'MIUI_USER_RESTRICTED',
+      title: 'MIUI bloqueó la instalación por USB',
+      detail,
+      recommendation:
+        'Habilita “Instalar vía USB” y “Depuración USB (ajustes de seguridad)”, limpia instalaciones rechazadas y mantén la pantalla desbloqueada.',
+      steps: [
+        'Ajustes → Instalar vía USB → permitir y limpiar instalaciones rechazadas.',
+        'Activar Depuración USB (ajustes de seguridad).',
+        'Desbloquear el teléfono y mantener la pantalla encendida.',
+        'Reintentar con pocketdeploy install o usar --auto-accept.',
+      ],
+    };
+  }
+  if (result.signatureMismatch) {
+    return {
+      code: 'SIGNATURE_MISMATCH',
+      title: 'La app instalada tiene otra firma',
+      detail,
+      recommendation:
+        'Usa la misma clave de firma o desinstala la versión anterior antes de instalar; --force no puede saltar la verificación de firma.',
+      steps: [
+        'Exporta los datos si los necesitas.',
+        'Desinstala la app anterior: adb -s <serial> uninstall <paquete>.',
+        'Vuelve a compilar con la misma firma y reintenta.',
+      ],
+    };
+  }
+  if (result.downgrade) {
+    return {
+      code: 'VERSION_DOWNGRADE',
+      title: 'Android rechazó una versión menor',
+      detail,
+      recommendation: 'Compila con un versionCode mayor; el sistema no permite bajar de versión.',
+      steps: ['Sube versionCode en el proyecto y genera un APK nuevo.'],
+    };
+  }
+  if (result.insufficientStorage) {
+    return {
+      code: 'INSUFFICIENT_STORAGE',
+      title: 'No hay espacio suficiente en el teléfono',
+      detail,
+      recommendation: 'Libera espacio en el dispositivo y reintenta.',
+      steps: ['Borra caché o archivos temporales del teléfono y vuelve a intentar.'],
+    };
+  }
+  if (result.alreadyExists) {
+    return {
+      code: 'ALREADY_EXISTS',
+      title: 'El paquete ya existe y no se pudo reemplazar',
+      detail,
+      recommendation: 'Revisa la firma y el versionCode, o desinstala la versión anterior con confirmación.',
+      steps: ['Comprueba firma/versión; si aceptas perder datos, desinstala y reinstala.'],
+    };
+  }
+  if (result.timedOut || result.autoAccept?.timedOut) {
+    return {
+      code: 'INSTALL_TIMEOUT',
+      title: 'adb install no terminó a tiempo',
+      detail,
+      recommendation:
+        'Mantén la pantalla desbloqueada; si MIUI muestra un diálogo, confirma con --auto-accept o pulsa Instalar en el teléfono.',
+      steps: [
+        'Comprueba que la pantalla esté desbloqueada y encendida.',
+        'Activa Depuración USB (ajustes de seguridad) si usas --auto-accept.',
+        'Reintenta la instalación.',
+      ],
+    };
+  }
+  return {
+    code: 'INSTALL_FAILED',
+    title: 'La instalación falló',
+    detail,
+    recommendation: 'Revisa la salida de adb y ejecuta pocketdeploy doctor --serial <serial>.',
+    steps: [],
   };
 };
 
@@ -183,12 +344,19 @@ const install = (serial, apkPath, options = {}) => {
     ['install', '-r', path.resolve(apkPath)],
     { serial, timeout: options.timeoutMs ?? 120_000 }
   );
-  return {
-    ...parseInstallOutput(result.stdout, result.stderr),
+  const parsed = parseInstallOutput(result.stdout, result.stderr);
+  const output = {
+    ...parsed,
+    timedOut: parsed.timedOut || result.error?.code === 'ETIMEDOUT',
+    error: result.error?.message || null,
     code: result.code,
     stdout: result.stdout,
     stderr: result.stderr,
   };
+  if (output.ok && options.build?.package) {
+    output.verification = verifyInstalled(serial, options.build);
+  }
+  return output;
 };
 
 const parseUiNodes = (xml) => {
@@ -269,7 +437,11 @@ const installWithAutoAccept = async (serial, apkPath, options = {}) => {
   const timeoutMs = options.timeoutMs ?? 90_000;
   const startedAt = Date.now();
   let taps = 0;
+  let tapFailures = 0;
+  let uiDumps = 0;
+  let uiErrors = 0;
   let lastTapped = null;
+  let lastTapError = null;
 
   const child = spawn(ADB, ['-s', serial, 'install', '-r', path.resolve(apkPath)], {
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -301,12 +473,21 @@ const installWithAutoAccept = async (serial, apkPath, options = {}) => {
     await sleep(1200);
     if (finished) break;
     const xml = dumpUi(serial);
-    if (!xml) continue;
+    if (!xml) {
+      uiErrors += 1;
+      continue;
+    }
+    uiDumps += 1;
     const button = findInstallButton(parseUiNodes(xml));
     if (button) {
-      tap(serial, button.bounds);
-      taps += 1;
-      lastTapped = button.text || button.contentDescription;
+      const tapResult = tap(serial, button.bounds);
+      if (tapResult.ok) {
+        taps += 1;
+        lastTapped = button.text || button.contentDescription;
+      } else {
+        tapFailures += 1;
+        lastTapError = (tapResult.stderr || tapResult.error?.message || 'tap falló').trim();
+      }
     }
   }
 
@@ -316,13 +497,26 @@ const installWithAutoAccept = async (serial, apkPath, options = {}) => {
   const code = await exitPromise;
   adb(['shell', 'rm', '-f', '/sdcard/window_dump.xml'], { serial, timeout: 5_000 });
 
-  return {
-    ...parseInstallOutput(stdout, stderr),
+  const parsed = parseInstallOutput(stdout, stderr);
+  const output = {
+    ...parsed,
     code,
     stdout,
     stderr,
-    autoAccept: { taps, lastTapped },
+    autoAccept: {
+      taps,
+      tapFailures,
+      uiDumps,
+      uiErrors,
+      lastTapped,
+      lastTapError,
+      timedOut: !finished,
+    },
   };
+  if (output.ok && options.build?.package) {
+    output.verification = verifyInstalled(serial, options.build);
+  }
+  return output;
 };
 
 const launch = (serial, packageName) => {
@@ -403,7 +597,10 @@ const doctor = (serial, options = {}) => {
       check('adb', 'fail', 'adb', 'No está en PATH.', 'Instala Android SDK platform-tools.'),
     ];
   }
-  checks.push(check('adb', 'ok', 'adb', 'Disponible.'));
+  const version = adbVersion();
+  checks.push(
+    check('adb', 'ok', 'adb', version ? `Disponible (${version}).` : 'Disponible.')
+  );
 
   let device;
   try {
@@ -419,7 +616,82 @@ const doctor = (serial, options = {}) => {
   );
   checks.push(check('abi', 'ok', 'ABI', device.abi || '—'));
   if (device.miui) {
-    checks.push(check('miui', 'warn', 'MIUI', `Versión ${device.miui}. Puede pedir confirmación por instalación.`));
+    checks.push(
+      check(
+        'miui',
+        'warn',
+        'MIUI',
+        `Versión ${device.miui}. Puede pedir confirmación por instalación.`
+      )
+    );
+    const needConfirm = getSetting(serial, 'secure', 'adb_install_need_confirm');
+    if (needConfirm !== '') {
+      checks.push(
+        needConfirm === '0'
+          ? check(
+              'miui_confirm',
+              'ok',
+              'Confirmación ADB MIUI',
+              'Desactivada (adb_install_need_confirm=0).'
+            )
+          : check(
+              'miui_confirm',
+              'warn',
+              'Confirmación ADB MIUI',
+              `Activada (adb_install_need_confirm=${needConfirm}).`,
+              'Cada instalación pedirá confirmación; usa --auto-accept o desactiva la confirmación en ajustes de desarrollador.'
+            )
+      );
+    }
+  }
+
+  const usbDebug = getSetting(serial, 'global', 'adb_enabled');
+  if (usbDebug !== '') {
+    checks.push(
+      usbDebug === '1'
+        ? check('usb_debug', 'ok', 'Depuración USB', 'Habilitada.')
+        : check(
+            'usb_debug',
+            'warn',
+            'Depuración USB',
+            `Valor: ${usbDebug}.`,
+            'Activa Depuración USB en Opciones de desarrollador.'
+          )
+    );
+  }
+
+  const screen = getScreenState(serial);
+  if (screen) {
+    if (screen.awake === false) {
+      checks.push(
+        check(
+          'screen',
+          'warn',
+          'Pantalla',
+          `Estado: ${screen.wakefulness || 'apagada'}.`,
+          'Desbloquea el teléfono y mantén la pantalla encendida durante la instalación.'
+        )
+      );
+    } else if (screen.locked === true) {
+      checks.push(
+        check(
+          'screen',
+          'warn',
+          'Pantalla',
+          'Bloqueada.',
+          'Desbloquea el teléfono antes de instalar o auto-aceptar diálogos.'
+        )
+      );
+    } else {
+      checks.push(
+        check(
+          'screen',
+          'ok',
+          'Pantalla',
+          screen.locked === false ? 'Desbloqueada.' : 'Encendida.'
+        )
+      );
+    }
   }
 
   const installNonMarket = getSetting(serial, 'secure', 'install_non_market_apps');
@@ -510,6 +782,11 @@ module.exports = {
   ADB,
   adbAvailable,
   adb,
+  parseAdbVersion,
+  adbVersion,
+  parsePowerState,
+  parseLockState,
+  getScreenState,
   parseDevices,
   listDevices,
   requireDevice,
@@ -519,6 +796,9 @@ module.exports = {
   getPackageInfo,
   getDeviceInfo,
   parseInstallOutput,
+  verifyBuildAgainstInfo,
+  verifyInstalled,
+  diagnoseInstallResult,
   install,
   installWithAutoAccept,
   parseUiNodes,

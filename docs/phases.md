@@ -4,7 +4,7 @@
 histórico de PocketDeploy.
 **Resumen:** estado de las fases, fase activa y enlaces al plan y a la
 arquitectura. Las reglas no viven aquí.
-**Secciones:** Estado · Fase activa · Resultado Fase 2 · Resultado Fase 1.1 ·
+**Secciones:** Estado · Fase activa · Resultado Fase 3 · Resultado Fase 2 · Resultado Fase 1.1 ·
 Resumen histórico · Decisiones.
 
 **Última actualización:** 2026-12-14
@@ -17,15 +17,30 @@ Resumen histórico · Decisiones.
 | Fase 1 — MVP de distribución | ✅ Finalizada | 2026-12-09 |
 | Fase 1.1 — Agnosticismo multi-proyecto | ✅ Finalizada | 2026-12-09 |
 | Fase 2 — Proyecto, gateway y datos por proyecto | ✅ Finalizada | 2026-12-14 |
-| Fase 3 — MIUI y operación robusta | ⏳ Planificada | — |
+| Fase 3 — MIUI y operación robusta | ✅ Finalizada | 2026-12-14 |
 | Fase 4 — Integración con agentes y MCP opcional | ⏳ Planificada | — |
 | Fase 5 — PWA, companion y OTA opcional | ⏳ Planificada | — |
 
 ## Fase activa
 
-No hay fase activa. La siguiente es la Fase 3 — MIUI y operación robusta.
-El detalle de la Fase 1 vive en
+No hay fase activa. La siguiente es la Fase 4 — Integración con agentes y MCP
+opcional. El detalle de la Fase 1 vive en
 [`legacy/fase-01-mvp-distribucion.md`](legacy/fase-01-mvp-distribucion.md).
+
+## Resultado Fase 3
+
+- Diagnóstico de fallos de instalación en CLI/API/web con códigos accionables:
+  `MIUI_USER_RESTRICTED`, `SIGNATURE_MISMATCH`, `VERSION_DOWNGRADE`,
+  `INSUFFICIENT_STORAGE`, `ALREADY_EXISTS`, `INSTALL_TIMEOUT` e
+  `INSTALL_FAILED`, con recomendación y pasos.
+- Verificación post-instalación de paquete y `versionCode`; aviso explícito si
+  `adb` reporta éxito pero el paquete/versión no coincide.
+- Auto-aceptado robusto: contadores de taps, fallos de tap, lecturas UI y
+  timeout; botón **Instalar (auto)** en la web para dispositivos MIUI.
+- Doctor ampliado: versión de `adb`, depuración USB, confirmación ADB de MIUI
+  (`adb_install_need_confirm`), estado de pantalla (encendida/bloqueada), espacio
+  y compatibilidad del build.
+- Verificación: 35 pruebas, `docs:audit` y `dist` en verde.
 
 ## Resultado Fase 2
 

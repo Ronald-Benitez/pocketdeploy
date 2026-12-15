@@ -233,3 +233,73 @@ test('servidor: salud, token, builds, QR, descarga y cookies', async () => {
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('servidor: la instalación fallida devuelve diagnóstico MIUI accionable', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketdeploy-diag-'));
+  const apk = path.join(dataDir, 'Demo-1.0.0-vc10-arm64-v8a.apk');
+  fs.writeFileSync(apk, 'apk!');
+  registry.addBuild(
+    dataDir,
+    {
+      path: apk,
+      filename: path.basename(apk),
+      size: 4,
+      sha256: 'b'.repeat(64),
+      package: 'com.demo',
+      label: 'Demo',
+      versionName: '1.0.0',
+      versionCode: 10,
+      abi: 'arm64-v8a',
+      abis: ['arm64-v8a'],
+      signature: null,
+      metadataSource: 'filename',
+      warnings: [],
+    },
+    {}
+  );
+  const config = {
+    schema: 1,
+    port: 0,
+    host: '127.0.0.1',
+    token: 'test-token',
+    defaultChannel: 'dev',
+  };
+  const originalGetDeviceInfo = adb.getDeviceInfo;
+  const originalInstall = adb.install;
+  let installArgs = null;
+  adb.getDeviceInfo = () => ({ serial: 'serial-1', abi: 'arm64-v8a', app: null });
+  adb.install = async (serial, apkPath, options) => {
+    installArgs = { serial, apkPath, options };
+    return {
+      ok: false,
+      userRestricted: true,
+      output: 'Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]',
+      code: 1,
+    };
+  };
+  const { server } = startServer({ dataDir, config, logger: { log() {} } });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const response = await fetch(`${base}/api/devices/serial-1/install?t=test-token`, {
+      method: 'POST',
+      body: JSON.stringify({ buildId: registry.listBuilds(dataDir)[0].id }),
+    });
+    assert.equal(response.status, 500);
+    const payload = await response.json();
+    assert.equal(payload.ok, false);
+    assert.equal(payload.data.diagnosis.code, 'MIUI_USER_RESTRICTED');
+    assert.match(payload.data.diagnosis.recommendation, /Instalar vía USB/i);
+    assert.equal(installArgs.serial, 'serial-1');
+    assert.equal(installArgs.options.build.package, 'com.demo');
+  } finally {
+    adb.getDeviceInfo = originalGetDeviceInfo;
+    adb.install = originalInstall;
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});

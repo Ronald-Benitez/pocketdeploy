@@ -70,3 +70,73 @@ test('adb: no confunde cancelar con instalar', () => {
   const xml = `<hierarchy><node text="Cancelar" bounds="[0,0][10,10]" /><node text="Denegar" bounds="[0,0][10,10]" /></hierarchy>`;
   assert.equal(adb.findInstallButton(adb.parseUiNodes(xml)), null);
 });
+
+test('adb: parsea versión, estado de pantalla y bloqueo', () => {
+  assert.equal(
+    adb.parseAdbVersion('Android Debug Bridge version 1.0.41\nVersion 35.0.2-123'),
+    '1.0.41'
+  );
+  assert.equal(adb.parseAdbVersion('sin versión'), null);
+  const power = adb.parsePowerState('mWakefulness=Awake\nDisplay Power: null');
+  assert.equal(power.awake, true);
+  assert.equal(power.wakefulness, 'Awake');
+  assert.equal(adb.parsePowerState('mWakefulness=Asleep').awake, false);
+  const lock = adb.parseLockState('mShowingLockscreen=false mDreamingLockscreen=false');
+  assert.equal(lock.locked, false);
+  assert.equal(adb.parseLockState('mShowingLockscreen=true mDreamingLockscreen=false').locked, true);
+  assert.equal(adb.parseLockState('mKeyguardShowing=true').locked, true);
+  assert.equal(adb.parseLockState('nada'), null);
+});
+
+test('adb: diagnostica fallos de instalación y verifica versión', () => {
+  assert.equal(adb.diagnoseInstallResult({ ok: true }), null);
+  const restricted = adb.diagnoseInstallResult({
+    ok: false,
+    userRestricted: true,
+    output: 'Failure [INSTALL_FAILED_USER_RESTRICTED]',
+  });
+  assert.equal(restricted.code, 'MIUI_USER_RESTRICTED');
+  assert.ok(restricted.steps.length >= 3);
+  assert.match(restricted.recommendation, /Instalar vía USB/i);
+
+  const signature = adb.diagnoseInstallResult({
+    ok: false,
+    signatureMismatch: true,
+    output: 'signatures do not match',
+  });
+  assert.equal(signature.code, 'SIGNATURE_MISMATCH');
+  assert.match(signature.recommendation, /firma/i);
+
+  assert.equal(
+    adb.diagnoseInstallResult({ ok: false, downgrade: true, output: 'downgrade' }).code,
+    'VERSION_DOWNGRADE'
+  );
+  assert.equal(
+    adb.diagnoseInstallResult({ ok: false, insufficientStorage: true, output: 'space' }).code,
+    'INSUFFICIENT_STORAGE'
+  );
+  assert.equal(
+    adb.diagnoseInstallResult({ ok: false, timedOut: true, output: '' }).code,
+    'INSTALL_TIMEOUT'
+  );
+  assert.equal(
+    adb.diagnoseInstallResult({ ok: false, output: 'raro' }).code,
+    'INSTALL_FAILED'
+  );
+
+  const build = { package: 'com.demo', versionCode: 12 };
+  assert.deepEqual(adb.verifyBuildAgainstInfo(build, { package: 'com.demo', versionCode: 12, versionName: '2' }), {
+    verified: true,
+    installed: true,
+    reason: 'ok',
+    versionCode: 12,
+    expectedVersionCode: 12,
+    versionName: '2',
+  });
+  assert.equal(
+    adb.verifyBuildAgainstInfo(build, { package: 'com.demo', versionCode: 11 }).reason,
+    'version_mismatch'
+  );
+  assert.equal(adb.verifyBuildAgainstInfo(build, null).reason, 'package_not_found');
+  assert.equal(adb.verifyBuildAgainstInfo({ package: null }, {}), null);
+});

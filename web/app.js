@@ -127,13 +127,37 @@ const renderChecks = (checks) => {
     .join('')}</div>`;
 };
 
+const renderDiagnosis = (diagnosis) => {
+  if (!diagnosis) return '';
+  return `<div class="check-list"><div class="check fail">
+    <div class="check-head"><span>${escapeHtml(diagnosis.title || diagnosis.code)}</span><span>${escapeHtml(
+      diagnosis.code || 'ERROR'
+    )}</span></div>
+    ${diagnosis.detail ? `<div class="check-detail">${escapeHtml(diagnosis.detail)}</div>` : ''}
+    ${
+      diagnosis.recommendation
+        ? `<div class="check-detail">→ ${escapeHtml(diagnosis.recommendation)}</div>`
+        : ''
+    }
+    ${
+      diagnosis.steps?.length
+        ? `<div class="check-detail">${diagnosis.steps
+            .map((step) => `• ${escapeHtml(step)}`)
+            .join('<br>')}</div>`
+        : ''
+    }
+  </div></div>`;
+};
+
 const showError = (error) => {
   const checks = error.payload?.data?.checks;
+  const diagnosis = error.payload?.data?.diagnosis;
   openModal(
     'Error',
     `<p><strong>${escapeHtml(error.code || 'ERROR')}</strong></p>
      <p class="hint">${escapeHtml(error.message || 'Error desconocido.')}</p>
      ${error.detail ? `<pre>${escapeHtml(error.detail)}</pre>` : ''}
+     ${renderDiagnosis(diagnosis)}
      ${renderChecks(checks)}`
   );
 };
@@ -184,6 +208,15 @@ const renderBuilds = () => {
             disabled: !device,
             title: installTitle,
           })}
+          ${
+            device?.miui
+              ? button('Instalar (auto)', 'install-auto', {
+                  variant: 'secondary',
+                  disabled: !device,
+                  title: 'Pulsa el diálogo visible de MIUI si aparece',
+                })
+              : ''
+          }
           <a class="button secondary" href="/apk/${encodeURIComponent(build.id)}${projectQuery()}">Descargar</a>
           ${button('QR', 'qr', { variant: 'ghost' })}
         </div>
@@ -251,27 +284,46 @@ const renderDevices = () => {
     .join('');
 };
 
-const installBuild = async (build) => {
+const installBuild = async (build, options = {}) => {
   const device = selectedDevice();
   if (!device) {
     toast('Conecta y selecciona un dispositivo.');
     return;
   }
+  const autoAccept = Boolean(options.autoAccept);
 
   openModal(
     'Instalar build',
     `<p>Instalando <strong>${escapeHtml(build.versionName || build.id)}</strong> en
      <strong>${escapeHtml(device.serial)}</strong>…</p>
-     <p class="hint">Si MIUI pide confirmación, revisa la pantalla del teléfono.</p>`
+     <p class="hint">${
+       autoAccept
+         ? 'Auto-aceptado activo: PocketDeploy pulsará el diálogo visible de MIUI. Mantén la pantalla desbloqueada.'
+         : 'Si MIUI pide confirmación, revisa la pantalla del teléfono o usa Instalar (auto).'
+     }</p>`
   );
 
   try {
     const payload = await api(`/api/devices/${encodeURIComponent(device.serial)}/install`, {
       method: 'POST',
-      body: JSON.stringify({ buildId: build.id, project: state.projectId }),
+      body: JSON.stringify({ buildId: build.id, project: state.projectId, autoAccept }),
     });
     closeModal();
-    toast(payload.data?.install?.ok ? 'Instalado.' : 'La instalación terminó.');
+    const install = payload.data?.install;
+    const verification = install?.verification;
+    if (verification && verification.verified === false) {
+      openModal(
+        'Instalación con aviso',
+        `<p class="hint">adb reportó éxito, pero la verificación del paquete falló (${escapeHtml(
+          verification.reason || 'desconocida'
+        )}).</p>
+         <p>Esperado: vc${escapeHtml(verification.expectedVersionCode ?? '—')} · instalado: vc${escapeHtml(
+           verification.versionCode ?? '—'
+         )}</p>`
+      );
+    } else {
+      toast(install?.ok ? 'Instalado.' : 'La instalación terminó.');
+    }
     await load();
   } catch (error) {
     showError(error);
@@ -397,6 +449,7 @@ elements.builds.addEventListener('click', (event) => {
   const build = state.builds.find((entry) => entry.id === card?.dataset.buildId);
   if (!build) return;
   if (action === 'install') installBuild(build);
+  if (action === 'install-auto') installBuild(build, { autoAccept: true });
   if (action === 'qr') showQR(build);
 });
 
