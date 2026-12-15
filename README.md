@@ -136,6 +136,7 @@ más cercano subiendo desde el cwd, luego el único proyecto registrado.
 | `qr <id>` | Muestra URL/QR de descarga |
 | `prune` | Limpia builds inexistentes (`--force`, `--files`) |
 | `token` | Muestra o rota el token del gateway (`--show`, `--rotate`) |
+| `mcp` | Servidor MCP por stdio para agentes (`pocketdeploy-mcp`) |
 
 Opciones globales: `--project <id|ruta>`, `--data-dir <dir>` (legado),
 `--json`, `--help`, `--version`.
@@ -180,6 +181,32 @@ cookie tras abrir el panel.
 - `install --latest` sin `--package` usa el último paquete de ese dispositivo en
   el proyecto activo; `--package` lo fuerza.
 - No instales en varios dispositivos sin confirmación explícita.
+
+## MCP (opcional)
+
+PocketDeploy incluye un servidor MCP por stdio, sin dependencias nuevas:
+
+```bash
+pocketdeploy mcp
+# o el alias
+pocketdeploy-mcp --project mi-app
+```
+
+Configuración típica del cliente MCP:
+
+```json
+{
+  "command": "node",
+  "args": ["/ruta/a/pocketdeploy/dist/pocketdeploy/bin/pocketdeploy.js", "mcp"]
+}
+```
+
+Herramientas: `list_projects`, `get_project`, `list_builds`, `get_build`,
+`register_build`, `latest_build`, `prune_builds`, `list_devices`,
+`install_build`, `launch`, `screenshot`, `logcat`, `doctor`, `qr`. Respeta
+`cwd`, `--project` y `--data-dir`; habla JSON-RPC 2.0 por líneas y no mezcla
+logs en stdout. `install_build` reutiliza comprobaciones, diagnóstico MIUI,
+verificación, `dryRun`, `force` y `autoAccept`.
 
 ## Seguridad y MIUI
 

@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const readline = require('node:readline');
 
 const {
   PocketDeployError,
@@ -19,6 +20,7 @@ const adb = require('./adb');
 const net = require('./net');
 const { startServer } = require('./server');
 const { checkInstall, blockingChecks } = require('./install');
+const { createMcpHandler } = require('./mcp');
 
 const parseGlobal = (argv) => {
   const rest = [];
@@ -216,6 +218,7 @@ Comandos:
   qr <id>          Muestra la URL/QR de descarga
   prune            Limpia entradas de builds inexistentes
   token            Muestra o rota el token
+  mcp              Servidor MCP por stdio para agentes
 
 Proyecto:
   project init [dir]        Crea .devtools/project.json
@@ -271,6 +274,41 @@ const cmdList = (args, ctx) => {
     limit: options.limit ? Number(options.limit) : undefined,
   });
   emit(ctx.json, builds, () => printBuilds(builds));
+};
+
+const cmdMcp = async (args, ctx) => {
+  parse(args, {});
+  const handler = createMcpHandler(ctx);
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  let chain = Promise.resolve();
+  rl.on('line', (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    chain = chain.then(async () => {
+      let message;
+      try {
+        message = JSON.parse(trimmed);
+      } catch {
+        process.stdout.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })}\n`
+        );
+        return;
+      }
+      if (Array.isArray(message)) {
+        const responses = [];
+        for (const item of message) {
+          const response = await handler.handle(item);
+          if (response) responses.push(response);
+        }
+        if (responses.length) process.stdout.write(`${JSON.stringify(responses)}\n`);
+        return;
+      }
+      const response = await handler.handle(message);
+      if (response) process.stdout.write(`${JSON.stringify(response)}\n`);
+    });
+  });
+  await new Promise((resolve) => rl.on('close', resolve));
+  await chain;
 };
 
 const cmdServe = async (args, ctx) => {
@@ -902,6 +940,9 @@ const main = async (argv = process.argv.slice(2)) => {
         break;
       case 'list':
         cmdList(global.rest, ctx);
+        break;
+      case 'mcp':
+        await cmdMcp(global.rest, ctx);
         break;
       case 'serve':
         await cmdServe(global.rest, ctx);

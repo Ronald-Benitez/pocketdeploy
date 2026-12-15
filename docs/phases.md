@@ -4,7 +4,7 @@
 histórico de PocketDeploy.
 **Resumen:** estado de las fases, fase activa y enlaces al plan y a la
 arquitectura. Las reglas no viven aquí.
-**Secciones:** Estado · Fase activa · Resultado Fase 3 · Resultado Fase 2 · Resultado Fase 1.1 ·
+**Secciones:** Estado · Fase activa · Resultado Fase 4 · Resultado Fase 3 · Resultado Fase 2 · Resultado Fase 1.1 ·
 Resumen histórico · Decisiones.
 
 **Última actualización:** 2026-12-14
@@ -18,14 +18,29 @@ Resumen histórico · Decisiones.
 | Fase 1.1 — Agnosticismo multi-proyecto | ✅ Finalizada | 2026-12-09 |
 | Fase 2 — Proyecto, gateway y datos por proyecto | ✅ Finalizada | 2026-12-14 |
 | Fase 3 — MIUI y operación robusta | ✅ Finalizada | 2026-12-14 |
-| Fase 4 — Integración con agentes y MCP opcional | ⏳ Planificada | — |
+| Fase 4 — Integración con agentes y MCP opcional | ✅ Finalizada | 2026-12-14 |
 | Fase 5 — PWA, companion y OTA opcional | ⏳ Planificada | — |
 
 ## Fase activa
 
-No hay fase activa. La siguiente es la Fase 4 — Integración con agentes y MCP
-opcional. El detalle de la Fase 1 vive en
+No hay fase activa. La siguiente es la Fase 5 — PWA, companion y OTA opcional.
+El detalle de la Fase 1 vive en
 [`legacy/fase-01-mvp-distribucion.md`](legacy/fase-01-mvp-distribucion.md).
+
+## Resultado Fase 4
+
+- Servidor MCP por stdio (`pocketdeploy mcp` / `pocketdeploy-mcp`) con JSON-RPC
+  2.0 por líneas, sin dependencias nuevas; respeta cwd, `--project` y
+  `--data-dir`.
+- 14 herramientas: `list_projects`, `get_project`, `list_builds`, `get_build`,
+  `register_build`, `latest_build`, `prune_builds`, `list_devices`,
+  `install_build`, `launch`, `screenshot`, `logcat`, `doctor`, `qr`.
+- `install_build` reutiliza comprobaciones, diagnóstico accionable,
+  verificación de paquete/versión, `dryRun`, `force` y `autoAccept`; los errores
+  devuelven `isError: true` con código y datos.
+- `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list` y
+  `prompts/list`; protocolo y contrato en dist/AGENTS.md.
+- Verificación: 36 pruebas, `docs:audit` y `dist` en verde.
 
 ## Resultado Fase 3
 

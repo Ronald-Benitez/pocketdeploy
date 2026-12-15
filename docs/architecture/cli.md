@@ -11,7 +11,7 @@ servidor, salvo `serve`; `--json` produce salida estable para agentes.
 - Ejecutable: `pocketdeploy` (binario de `bin/pocketdeploy.js`).
 - Sin el servidor levantado, `add`, `list`, `devices`, `install`, `launch`,
   `shot`, `logs` y `doctor` deben funcionar.
-- `serve` es el único comando de larga duración.
+- `serve` y `mcp` son comandos de larga duración.
 - Los comandos son idempotentes cuando tiene sentido: registrar el mismo APK dos
   veces no duplica la entrada.
 - Ningún comando borra builds sin `--force` o confirmación interactiva.
@@ -46,6 +46,7 @@ servidor, salvo `serve`; `--json` produce salida estable para agentes.
 | `qr <id>` | Mostrar URL/QR | URL de descarga y QR en terminal o archivo |
 | `prune` | Limpiar entradas | Elimina referencias a APK inexistentes |
 | `token` | Mostrar/rotar token | Acceso al panel y a las descargas |
+| `mcp` | Servidor MCP por stdio | Envoltorio JSON-RPC para agentes |
 
 ## Opciones
 
@@ -101,6 +102,8 @@ completar” sin causa.
 
 ## Agentes
 
+- `pocketdeploy mcp` o `pocketdeploy-mcp` expone las mismas operaciones por MCP
+  stdio (JSON-RPC 2.0 por líneas, sin logs en stdout).
 - Preferir `--json` y `--serial` explícito.
 - No ejecutar `install` sobre varios dispositivos sin confirmación.
 - `doctor` antes de reintentar una instalación fallida.

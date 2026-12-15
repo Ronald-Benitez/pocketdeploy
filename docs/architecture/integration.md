@@ -127,11 +127,29 @@ Cada proyecto conectado tiene `.devtools/project.json`:
 - **El teléfono no abre la URL:** comprobar misma Wi-Fi, IP y firewall.
 - **Firma distinta:** aviso; no se instala a ciegas.
 
+## MCP e integración con agentes
+
+`pocketdeploy mcp` (o el alias `pocketdeploy-mcp`) es un servidor MCP por stdio
+sin dependencias nuevas que reutiliza los mismos módulos que el CLI y la API:
+`register_build`, `list_builds`, `get_build`, `latest_build`, `prune_builds`,
+`list_devices`, `install_build`, `launch`, `screenshot`, `logcat`, `doctor`,
+`qr`, `list_projects` y `get_project`. Respeta `cwd`, `--project` y
+`--data-dir`; `install_build` conserva checks, diagnóstico, verificación y
+`autoAccept`.
+
+Configuración típica del cliente MCP:
+
+```json
+{
+  "command": "node",
+  "args": ["/ruta/a/pocketdeploy/dist/pocketdeploy/bin/pocketdeploy.js", "mcp"]
+}
+```
+
 ## Futuro
 
-- Servidor MCP con herramientas `register_build`, `list_builds`, `install_build`,
-  `launch`, `screenshot`, `logcat` y `doctor`.
-- Endpoint para que el agente registre un build sin shell.
+- Endpoint HTTP para que un agente registre un build sin shell (el CLI/MCP ya lo
+  cubren).
 - Integración con `expo-updates` self-hosted para cambios solo de JS, si el
   proyecto lo adopta.
 - Companion Android opcional para avisar de actualizaciones; nunca en el camino

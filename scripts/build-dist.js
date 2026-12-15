@@ -57,6 +57,7 @@ pocketdeploy launch --serial <serial>
 pocketdeploy shot --serial <serial>
 pocketdeploy logs --serial <serial> --lines 200
 pocketdeploy doctor --serial <serial>
+pocketdeploy mcp                 # servidor MCP por stdio (o pocketdeploy-mcp)
 \`\`\`
 
 ## Gateway HTTP
@@ -75,6 +76,14 @@ Rutas principales:
 Sin \`/api/projects\`, las rutas antiguas \`/api/builds\` y \`/api/devices\` usan
 \`--project\` o el primer proyecto.
 
+## MCP
+
+\`pocketdeploy mcp\` (o \`pocketdeploy-mcp\`) expone por stdio:
+\`list_projects\`, \`get_project\`, \`list_builds\`, \`get_build\`,
+\`register_build\`, \`latest_build\`, \`prune_builds\`, \`list_devices\`,
+\`install_build\`, \`launch\`, \`screenshot\`, \`logcat\`, \`doctor\`, \`qr\`.
+Respeta \`cwd\`, \`--project\` y \`--data-dir\`; stdout es solo JSON-RPC.
+
 ## Errores
 
 Salida JSON: \`{ "ok": true, "data": ... }\` o
@@ -89,5 +98,8 @@ No uses Docker ni root. Instala un solo dispositivo a la vez salvo confirmación
 fs.writeFileSync(path.join(out, 'AGENTS.md'), contract, 'utf8');
 fs.writeFileSync(path.join(out, 'VERSION'), `${version}\n`, 'utf8');
 fs.chmodSync(path.join(out, 'bin', 'pocketdeploy.js'), 0o755);
+if (fs.existsSync(path.join(out, 'bin', 'pocketdeploy-mcp.js'))) {
+  fs.chmodSync(path.join(out, 'bin', 'pocketdeploy-mcp.js'), 0o755);
+}
 
 process.stdout.write(`dist listo: ${out}\n`);

@@ -4,7 +4,8 @@
   "private": true,
   "description": "Gestor local de paquetes y actualizaciones Android por LAN y ADB.",
   "bin": {
-    "pocketdeploy": "bin/pocketdeploy.js"
+    "pocketdeploy": "bin/pocketdeploy.js",
+    "pocketdeploy-mcp": "bin/pocketdeploy-mcp.js"
   },
   "scripts": {
     "docs:audit": "node scripts/docs-audit.js",

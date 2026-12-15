@@ -24,7 +24,7 @@ Convive con varios proyectos y paquetes a la vez; no asume una app concreta.
 - servirlos por LAN con QR y página móvil;
 - instalar, lanzar, capturar y leer logs del dispositivo por ADB;
 - diagnosticar las restricciones de MIUI y ayudar a resolverlas;
-- dar una interfaz estable a agentes (CLI, API HTTP y, más adelante, MCP).
+- dar una interfaz estable a agentes (CLI, API HTTP y MCP por stdio).
 
 **Fuera del alcance:**
 
@@ -46,7 +46,7 @@ Convive con varios proyectos y paquetes a la vez; no asume una app concreta.
 | Adaptador ADB | Dispositivos, instalación, lanzamiento, captura y logs |
 | Doctor MIUI | Detección de restricciones y guía accionable |
 | CLI | Interfaz principal para humanos y agentes |
-| MCP (futuro) | Envoltorio estructurado de la CLI/API |
+| MCP | Servidor stdio con herramientas de builds, dispositivos y diagnóstico |
 
 ## Flujo
 
@@ -78,6 +78,7 @@ pocketdeploy/
 │  ├─ install.js
 │  ├─ auth.js
 │  ├─ config.js
+│  ├─ mcp.js
 │  ├─ net.js
 │  └─ util.js
 ├─ web/
